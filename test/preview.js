@@ -78,8 +78,8 @@ const pickerJs = `<script>
     document.getElementById('vname').textContent = names[k];
     try { localStorage.setItem('skillx.variant', k); } catch (e) {}
   };
-  let k = 'pink-blue'; try { k = localStorage.getItem('skillx.variant') || k; } catch (e) {}
-  set(names[k] ? k : 'pink-blue');
+  let k = 'soft'; try { k = localStorage.getItem('skillx.variant') || k; } catch (e) {}
+  set(names[k] ? k : 'soft');
   document.getElementById('proto').addEventListener('click', e => { const b = e.target.closest('.vsw'); b && set(b.dataset.v); });
 })();
 </script>`;

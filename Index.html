@@ -6,20 +6,20 @@
 <title>Skill exchange</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
-/* Colour: filled = has a teacher (--teach), dashed outline = needs one (--need). */
+/* Colour: filled = has a teacher (--teach); faint fill + dashed = needs one (--need, --need-fill). */
 /* Layout: one packed field of skill circles (area = people involved); a round + floats bottom-right. */
 :root{
   --bg:#fbfafc;--ink:#1f1d2b;--mut:#615e72;--hair:#e4e1ea;--panel:#f2f0f6;
-  --teach:#b8467f;--on-teach:#fff;--need:#2d64c8;--need-fill:var(--bg);--gold:#d99a00;--err:#b3261e;color-scheme:light;
+  --teach:#b8467f;--on-teach:#fff;--need:#b8467f;--need-fill:#fbe8f1;--gold:#d99a00;--err:#b3261e;color-scheme:light;
   --display:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
   --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#16151d;--ink:#eceaf2;--mut:#a6a3b5;--hair:#2d2b38;--panel:#1f1e28;
-  --teach:#e08bba;--on-teach:#2a0f1e;--need:#7fa8ff;--gold:#f5c542;--err:#ff8a7a;color-scheme:dark}}
+  --teach:#e08bba;--on-teach:#2a0f1e;--need:#e08bba;--need-fill:#3a2030;--gold:#f5c542;--err:#ff8a7a;color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#16151d;--ink:#eceaf2;--mut:#a6a3b5;--hair:#2d2b38;--panel:#1f1e28;
-  --teach:#e08bba;--on-teach:#2a0f1e;--need:#7fa8ff;--gold:#f5c542;--err:#ff8a7a;color-scheme:dark}
+  --teach:#e08bba;--on-teach:#2a0f1e;--need:#e08bba;--need-fill:#3a2030;--gold:#f5c542;--err:#ff8a7a;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:hidden}
@@ -51,12 +51,13 @@ h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:0;letter-spacing:-.02
 .b .c{font:600 .6em/1.2 var(--sans);opacity:.85;margin-top:.4em;white-space:nowrap}
 .b.has{background:var(--teach);color:var(--on-teach)}
 .b.none{background:var(--need-fill);border:2px dashed var(--need);color:var(--need)}
-.b.ripe{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--gold);animation:glow 2.4s ease-in-out infinite}
-@keyframes glow{50%{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--gold),0 0 26px 8px color-mix(in srgb,var(--gold) 50%,transparent)}}
+/* ripe: still gold ring + a hop every few seconds (motion-off viewers keep the ring) */
+.b.ripe{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--gold);animation:hop 3.6s ease-in-out var(--hop-delay,0s) infinite}
+@keyframes hop{0%,72%,100%{transform:none}78%{transform:translateY(-14%) scale(1.02,.98)}84%{transform:translateY(0) scale(1.04,.94)}89%{transform:translateY(-5%)}94%{transform:none}}
 .b.mine::after{content:"✓";position:absolute;top:4%;right:4%;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 12px/22px var(--sans)}
 .b.new{animation:grow .45s ease-out}
 .b.pop{animation:pop .45s ease-out}
-.b.ripe.pop{animation:pop .45s ease-out,glow 2.4s ease-in-out .45s infinite}
+.b.ripe.pop{animation:pop .45s ease-out}
 @keyframes grow{from{transform:scale(0)}}
 @keyframes pop{35%{transform:scale(1.15)}}
 
@@ -236,7 +237,7 @@ function radii(list, W) {
 // keep inside the field's width. Positions persist per skill so a vote nudges, not reshuffles.
 const pos = {};
 function pack(items, W) {
-  const gap = 12, half = W / 2;
+  const gap = 26, half = W / 2;
   const ps = items.map((it, i) => {
     const p = pos[it.id], a = i * 2.39996, d = 40 * Math.sqrt(i);
     return { id: it.id, r: it.r, x: p ? p.x : Math.cos(a) * d * 1.5, y: p ? p.y : Math.sin(a) * d };
@@ -291,6 +292,7 @@ function renderField() {
     el.classList.toggle('has', s.teach.length > 0);
     el.classList.toggle('none', s.teach.length === 0);
     el.classList.toggle('ripe', s.ripe);
+    el.style.setProperty('--hop-delay', (i * 0.7) + 's');  // stagger hops
     el.classList.toggle('mine', s.mine);
     el.classList.add('b');
     const counts = [s.learn.length ? '🙋' + s.learn.length : '', s.teach.length ? '🎓' + s.teach.length : ''].filter(Boolean).join(' ');
