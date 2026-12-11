@@ -6,6 +6,7 @@
  *   people : name | email | joined          (name is the unique key)
  *   skills : id | title | description | category | addedBy | added
  *   links  : skillId | name | role | added  (role = "teach" or "learn")
+ *   categories : name | addedBy | added     (order = colour order on the page; max 8)
  *
  * Emails stay in the sheet: they are never sent to the page.
  */
@@ -14,10 +15,14 @@ const SHEETS = {
   people: ['name', 'email', 'joined'],
   skills: ['id', 'title', 'description', 'category', 'addedBy', 'added'],
   links: ['skillId', 'name', 'role', 'added'],
+  categories: ['name', 'addedBy', 'added'],
 };
 const ROLES = ['teach', 'learn'];
-// Fixed list; the page colours them in this order. Fix a skill's category by editing the sheet.
-const CATEGORIES = ['Methods & stats', 'Coding', 'Tools', 'Career', 'Communication'];
+// Starting categories, written to the categories tab when it is first created.
+// People can add more, up to one per colour on the page. Rename or reorder them in the sheet
+// (renaming one there leaves skills that use the old name showing as grey "Other").
+const DEFAULT_CATEGORIES = ['Methods & stats', 'Coding', 'Tools', 'Career', 'Communication'];
+const MAX_CATEGORIES = 8;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -33,7 +38,7 @@ function getState() {
   const hit = cache.get('state');
   if (hit) return hit;
   const state = JSON.stringify({
-    categories: CATEGORIES,
+    categories: categories_(),
     people: rows_('people').map(p => String(p.name)),
     skills: rows_('skills').map(s => ({
       id: String(s.id), title: String(s.title),
@@ -77,13 +82,28 @@ function addSkill(name, title, description, role, category) {
     if (!title || title.length > 30) throw new Error('Skill name: up to 30 characters, please.');
     let skill = rows_('skills').find(s => key_(s.title) === key_(title));
     if (!skill) {
-      if (CATEGORIES.indexOf(category) < 0) throw new Error('Pick a category.');
+      const known = categories_().find(c => key_(c) === key_(category));
+      if (!known) throw new Error('Pick a category.');
+      category = known;
       skill = { id: Utilities.getUuid().slice(0, 8) };
       sheet_('skills').appendRow([skill.id, safe_(title), safe_(description), category, safe_(who), new Date()]);
     }
     const has = rows_('links').some(l =>
       String(l.skillId) === String(skill.id) && key_(l.name) === key_(who) && l.role === role);
     if (!has) sheet_('links').appendRow([String(skill.id), safe_(who), role, new Date()]);
+  });
+}
+
+/** Add a new category (no-op if it already exists, in any spelling). */
+function addCategory(name, category) {
+  return locked_(() => {
+    const who = person_(name);
+    category = clean_(category);
+    if (!category || category.length > 20) throw new Error('Category: up to 20 characters, please.');
+    const all = categories_();
+    if (all.some(c => key_(c) === key_(category))) return;
+    if (all.length >= MAX_CATEGORIES) throw new Error('All ' + MAX_CATEGORIES + ' category colours are taken.');
+    sheet_('categories').appendRow([safe_(category), safe_(who), new Date()]);
   });
 }
 
@@ -138,6 +158,7 @@ function sheet_(name) {
     sh = ss.insertSheet(name);
     sh.appendRow(SHEETS[name]);
     sh.setFrozenRows(1);
+    if (name === 'categories') DEFAULT_CATEGORIES.forEach(c => sh.appendRow([c, '', new Date()]));
   }
   return sh;
 }
@@ -153,6 +174,10 @@ function rows_(name) {
 
 const clean_ = s => String(s || '').trim().replace(/\s+/g, ' ');
 const key_ = s => clean_(s).toLowerCase();
+
+function categories_() {
+  return rows_('categories').map(r => String(r.name));
+}
 
 function findPerson_(name) {
   return rows_('people').find(p => key_(p.name) === key_(name));

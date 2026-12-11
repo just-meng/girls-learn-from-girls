@@ -18,7 +18,7 @@ People type a name. On their first visit they also leave an email, which is stor
 6. Authorise. Google warns that the app is unverified, because it's your own script. Choose *Advanced → Go to … (unsafe)*.
 7. Share the `…/exec` URL with participants.
 
-The tabs `people`, `skills` and `links` are created on the first visit.
+The tabs `people`, `skills`, `links` and `categories` are created on the first visit. `categories` starts with five entries (Methods & stats, Coding, Tools, Career, Communication). Participants can add more, up to 8, one per colour. The row order sets the colour order. If you rename a category in the sheet, also rename it in the `category` column of `skills`; skills whose category isn't in the list show as grey "Other".
 
 ### Updating the code later
 

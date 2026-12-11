@@ -17,7 +17,7 @@ function server() {
   return { ctx, gas };
 }
 
-// people | "title (category)" | "title:name:role" links
+// people | "title (category)" | "title:name:role" links | categories (compared only when a case lists them)
 function summary(ctx) {
   const s = JSON.parse(ctx.getState());
   const title = id => s.skills.find(k => k.id === id).title;
@@ -25,6 +25,7 @@ function summary(ctx) {
     people: s.people,
     skills: s.skills.map(k => `${k.title} (${k.category})`),
     links: s.links.map(l => `${title(l.skillId)}:${l.name}:${l.role}`),
+    categories: s.categories,
   };
 }
 
@@ -48,6 +49,16 @@ const CASES = [
   { name: 'skill name over 30 characters refused', steps: [anna, ['addSkill', 'Anna', 'x'.repeat(31), '', 'learn', 'Coding']], error: /30 characters/ },
 
   { name: 'new skill needs a known category', steps: [anna, ['addSkill', 'Anna', 'Knitting', '', 'learn', 'Gardening']], error: /category/ },
+  { name: 'anyone can add a category and use it (spelling taken from the list)',
+    steps: [anna, ['addCategory', 'Anna', 'Wellbeing'], ['addSkill', 'Anna', 'Yoga', '', 'teach', 'wellbeing']],
+    expect: { people: ['Anna'], skills: ['Yoga (Wellbeing)'], links: ['Yoga:Anna:teach'],
+      categories: ['Methods & stats', 'Coding', 'Tools', 'Career', 'Communication', 'Wellbeing'] } },
+  { name: 'an existing category (any case) is not added twice',
+    steps: [anna, ['addCategory', 'Anna', ' coding ']],
+    expect: { people: ['Anna'], skills: [], links: [], categories: ['Methods & stats', 'Coding', 'Tools', 'Career', 'Communication'] } },
+  { name: 'no ninth category (one colour each)',
+    steps: [anna, ['addCategory', 'Anna', 'A'], ['addCategory', 'Anna', 'B'], ['addCategory', 'Anna', 'C'], ['addCategory', 'Anna', 'D']],
+    error: /8 category colours/ },
   { name: 'joining an existing skill keeps its category',
     steps: [anna, bea, ['addSkill', 'Anna', 'Python', '', 'teach', 'Coding'], ['addSkill', 'Bea', 'python', '', 'learn', 'Career']],
     expect: { people: ['Anna', 'Bea'], skills: ['Python (Coding)'], links: ['Python:Anna:teach', 'Python:Bea:learn'] } },
@@ -80,7 +91,11 @@ for (const c of CASES) {
     const last = c.error ? steps.pop() : null;
     for (const [fn, ...args] of steps) ctx[fn](...args);
     if (c.error) assert.throws(() => ctx[last[0]](...last.slice(1)), c.error);
-    else assert.deepStrictEqual(summary(ctx), c.expect);
+    else {
+      const got = summary(ctx);
+      if (!c.expect.categories) delete got.categories;
+      assert.deepStrictEqual(got, c.expect);
+    }
   });
 }
 
