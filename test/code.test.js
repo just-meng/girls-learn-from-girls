@@ -45,6 +45,8 @@ const CASES = [
       ['addSkill', 'Bea', 'Python', '', 'learn']],
     expect: { people: ['Anna', 'Bea'], skills: ['Python'], links: ['Python:Anna:teach', 'Python:Bea:learn'] } },
 
+  { name: 'skill name over 30 characters refused', steps: [anna, ['addSkill', 'Anna', 'x'.repeat(31), '', 'learn']], error: /30 characters/ },
+
   // toggle: tap on, tap off
   { name: 'toggle twice removes the link',
     steps: [anna, ['addSkill', 'Anna', 'R', '', 'teach'], ['toggle', 'Anna', '00000001', 'learn'], ['toggle', 'Anna', '00000001', 'learn']],

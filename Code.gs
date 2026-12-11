@@ -71,7 +71,7 @@ function addSkill(name, title, description, role) {
     role = role_(role);
     title = clean_(title);
     description = String(description || '').trim().slice(0, 400);
-    if (!title || title.length > 60) throw new Error('Skill name: up to 60 characters, please.');
+    if (!title || title.length > 30) throw new Error('Skill name: up to 30 characters, please.');
     let skill = rows_('skills').find(s => key_(s.title) === key_(title));
     if (!skill) {
       skill = { id: Utilities.getUuid().slice(0, 8) };
