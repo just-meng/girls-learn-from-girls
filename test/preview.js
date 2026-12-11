@@ -1,5 +1,5 @@
 // Build a runnable prototype of the real page: Index.html + the real Code.gs running
-// against an in-memory sheet (test/gas-mock.js), with a bubble-style picker on top.
+// against an in-memory sheet (test/gas-mock.js).
 //   node test/preview.js [--demo]             → preview.html   (open in a browser)
 //   node test/preview.js --demo --artifact    → prototype.html (body-only, for a claude.ai artifact)
 // Nothing is saved; reload = reset.
@@ -36,55 +36,9 @@ window.google = { script: { get run() {
   return p;
 } } };`;
 
-// ---- bubble-style candidates: each is only a set of colour tokens [light, dark] ----
-const PINK = ['#b8467f', '#e08bba'], ON_PINK = ['#fff', '#2a0f1e'];
-const BLUE = ['#2d64c8', '#7fa8ff'], ON_BLUE = ['#fff', '#0e1a33'];
-const INK = ['#2a2840', '#e6e3f0'], ON_INK = ['#fff', '#16151d'];
-const NONE = ['transparent', 'transparent'];
-const VARIANTS = [
-  ['pink-blue', 'Pink teacher, blue wish', { teach: PINK, onTeach: ON_PINK, need: BLUE, fill: NONE }],
-  ['blue-pink', 'Blue teacher, pink wish', { teach: BLUE, onTeach: ON_BLUE, need: PINK, fill: NONE }],
-  ['pink', 'All pink: filled vs dashed', { teach: PINK, onTeach: ON_PINK, need: PINK, fill: NONE }],
-  ['blue', 'All blue: filled vs dashed', { teach: BLUE, onTeach: ON_BLUE, need: BLUE, fill: NONE }],
-  ['soft', 'Pink, wishes softly tinted', { teach: PINK, onTeach: ON_PINK, need: PINK, fill: ['#fbe8f1', '#3a2030'] }],
-  ['ink', 'Ink: filled vs dashed', { teach: INK, onTeach: ON_INK, need: INK, fill: NONE }],
-];
-const ld = ([l, d]) => `light-dark(${l},${d})`;
-const vars = v => `--teach:${ld(v.teach)};--on-teach:${ld(v.onTeach)};--need:${ld(v.need)};--need-fill:${ld(v.fill)}`;
-const variantCss = `<style>
-${VARIANTS.map(([k, , v]) => `:root[data-variant="${k}"],.vsw[data-v="${k}"]{${vars(v)}}`).join('\n')}
-.proto{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;max-width:1100px;margin:14px auto 0;padding:8px 12px;border-radius:14px;background:var(--panel);font-size:13px;color:var(--mut)}
-.proto b{color:var(--ink);font-weight:600}
-.vsws{display:flex;flex-wrap:wrap;gap:6px}
-.vsw{display:inline-flex;align-items:center;gap:3px;min-height:40px;padding:0 9px;border-radius:999px;border:2px solid transparent;background:var(--bg)}
-.vsw[aria-checked=true]{border-color:var(--ink)}
-.vsw i{display:block;width:18px;height:18px;border-radius:50%}
-.vsw i.f{background:var(--teach)}
-.vsw i.d{border:2px dashed var(--need);background:var(--need-fill)}
-</style>`;
-const pickerHtml = `<div class="proto" id="proto">
-  <span>Prototype · example data · resets on reload · built ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · <span id="motion"></span></span>
-  <div class="vsws" role="radiogroup" aria-label="Bubble style">
-    ${VARIANTS.map(([k, label]) => `<button type="button" class="vsw" role="radio" data-v="${k}" title="${label}" aria-label="${label}"><i class="f"></i><i class="d"></i></button>`).join('')}
-  </div>
-  <b id="vname"></b>
-</div>`;
-const pickerJs = `<script>
-(() => {
-  const names = ${JSON.stringify(Object.fromEntries(VARIANTS.map(([k, l]) => [k, l])))};
-  const set = k => {
-    document.documentElement.dataset.variant = k;
-    document.querySelectorAll('.vsw').forEach(b => b.setAttribute('aria-checked', b.dataset.v === k));
-    document.getElementById('vname').textContent = names[k];
-    try { localStorage.setItem('skillx.variant2', k); } catch (e) {}
-  };
-  let k = 'soft'; try { k = localStorage.getItem('skillx.variant2') || k; } catch (e) {}
-  set(names[k] ? k : 'soft');
-  // diagnostic: is the hop allowed in this browser? (Remote Desktop often turns animations off)
-  document.getElementById('motion').textContent = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'motion: reduced (no hop)' : 'motion: on';
-  document.getElementById('proto').addEventListener('click', e => { const b = e.target.closest('.vsw'); b && set(b.dataset.v); });
-})();
-</script>`;
+// One quiet line so viewers know the data is made up.
+const noteHtml = `<p class="proto">Example data · resets on reload</p>`;
+const noteCss = `<style>.proto{max-width:1100px;margin:10px auto 0;text-align:center;font-size:13px;color:var(--mut)}</style>`;
 
 const mock = `<script>${read('test/gas-mock.js')}</script>
 <script>${read('Code.gs')}</script>
@@ -92,8 +46,8 @@ const mock = `<script>${read('test/gas-mock.js')}</script>
 
 let html = read('Index.html');
 const once = (a, b) => { if (html.split(a).length !== 2) throw new Error('anchor not unique: ' + a); html = html.replace(a, b); };
-once('<main id="field"', pickerHtml + '\n\n<main id="field"');
-once('<script>\n(() => {\nconst RIPE', variantCss + '\n' + pickerJs + '\n<script>\n(() => {\nconst RIPE');
+once('<main id="field"', noteHtml + '\n\n<main id="field"');
+once('<script>\n(() => {\nconst RIPE', noteCss + '\n<script>\n(() => {\nconst RIPE');
 
 let out;
 if (artifact) {
