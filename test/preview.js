@@ -63,7 +63,7 @@ ${VARIANTS.map(([k, , v]) => `:root[data-variant="${k}"],.vsw[data-v="${k}"]{${v
 .vsw i.d{border:2px dashed var(--need);background:var(--need-fill)}
 </style>`;
 const pickerHtml = `<div class="proto" id="proto">
-  <span>Prototype · example data · resets on reload</span>
+  <span>Prototype · example data · resets on reload · built ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · <span id="motion"></span></span>
   <div class="vsws" role="radiogroup" aria-label="Bubble style">
     ${VARIANTS.map(([k, label]) => `<button type="button" class="vsw" role="radio" data-v="${k}" title="${label}" aria-label="${label}"><i class="f"></i><i class="d"></i></button>`).join('')}
   </div>
@@ -80,6 +80,8 @@ const pickerJs = `<script>
   };
   let k = 'soft'; try { k = localStorage.getItem('skillx.variant2') || k; } catch (e) {}
   set(names[k] ? k : 'soft');
+  // diagnostic: is the hop allowed in this browser? (Remote Desktop often turns animations off)
+  document.getElementById('motion').textContent = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'motion: reduced (no hop)' : 'motion: on';
   document.getElementById('proto').addEventListener('click', e => { const b = e.target.closest('.vsw'); b && set(b.dataset.v); });
 })();
 </script>`;
