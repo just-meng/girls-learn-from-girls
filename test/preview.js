@@ -13,7 +13,8 @@ const demo = process.argv.includes('--demo') ? `
 ['Anna','Bea','Chiara','Dana','Eli','Fatma','Gina'].forEach(n => join(n, n.toLowerCase()+'@example.org'));
 const CAT = { 'Zotero': 'Tools', 'Notion': 'Tools', 'fMRI preprocessing': 'Methods & stats', 'Mixed models in R': 'Methods & stats',
   'Python for beginners': 'Coding', 'R': 'Coding', 'Negotiating a postdoc offer': 'Career', 'Poster design': 'Communication' };
-const add = (who, t, d, r) => addSkill(who, t, d, r, CAT[t]);
+const catId = n => JSON.parse(getState()).categories.find(c => c.name === n).id;
+const add = (who, t, d, r) => addSkill(who, t, d, r, catId(CAT[t]));
 const id = t => JSON.parse(getState()).skills.find(s => s.title === t).id;
 add('Anna','Zotero','Managing references for a thesis','teach');
 ['Bea','Chiara','Dana','Eli'].forEach(n => add(n,'Zotero','','learn'));
@@ -25,9 +26,9 @@ add('Fatma','Notion','Project management for lab and life','teach');
 add('Gina','Mixed models in R','lme4, random effects','learn');
 add('Dana','Poster design','','teach'); add('Anna','R','','learn');
 addCategory('Bea', 'Wellbeing'); addCategory('Eli', 'Funding');
-addSkill('Bea', 'Desk yoga', 'Ten minutes between imaging sessions', 'teach', 'Wellbeing');
+addSkill('Bea', 'Desk yoga', 'Ten minutes between imaging sessions', 'teach', catId('Wellbeing'));
 ['Chiara', 'Eli'].forEach(n => toggle(n, id('Desk yoga'), 'learn'));
-addSkill('Eli', 'Grant writing', '', 'learn', 'Funding'); toggle('Fatma', id('Grant writing'), 'learn');
+addSkill('Eli', 'Grant writing', '', 'learn', catId('Funding')); toggle('Fatma', id('Grant writing'), 'learn');
 ` : '';
 
 const shim = `

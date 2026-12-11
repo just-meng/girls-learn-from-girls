@@ -236,13 +236,14 @@ function skills() {
     mine: !!me && [...s.teach, ...s.learn].some(n => key(n) === key(me)),
   }));
 }
-// category → colour tokens (unknown / blank → grey "Other")
-function catKey(cat) { const i = S.categories.indexOf(cat); return i < 0 ? 'x' : i; }
-const catVars = cat => `--c:var(--cat${catKey(cat)});--on-c:var(--on-cat${catKey(cat)})`;
+// categories are [{id, name}]; skills point at one by id. Unknown id → grey "Other".
+function catKey(id) { const i = S.categories.findIndex(c => c.id === id); return i < 0 ? 'x' : i; }
+const catVars = id => `--c:var(--cat${catKey(id)});--on-c:var(--on-cat${catKey(id)})`;
+const catName = id => (S.categories.find(c => c.id === id) || { name: 'Other' }).name;
 function renderLegend() {
-  const other = S.skills.some(s => S.categories.indexOf(s.category) < 0);
-  $('#cats').innerHTML = [...S.categories, ...(other ? ['Other'] : [])]
-    .map(c => `<span class="cat" style="${catVars(c)}"><i></i>${esc(c)}</span>`).join('');
+  const other = S.skills.some(s => catKey(s.categoryId) === 'x');
+  $('#cats').innerHTML = [...S.categories, ...(other ? [{ id: '', name: 'Other' }] : [])]
+    .map(c => `<span class="cat" style="${catVars(c.id)}"><i></i>${esc(c.name)}</span>`).join('');
 }
 const ensureMe = fn => { if (me) fn(); else { pending = fn; openWho(); } };
 
@@ -319,8 +320,8 @@ function renderField() {
     el.style.setProperty('--hop-delay', (i * 0.7) + 's');  // stagger hops
     el.classList.toggle('mine', s.mine);
     el.classList.add('b');
-    el.style.setProperty('--c', `var(--cat${catKey(s.category)})`);
-    el.style.setProperty('--on-c', `var(--on-cat${catKey(s.category)})`);
+    el.style.setProperty('--c', `var(--cat${catKey(s.categoryId)})`);
+    el.style.setProperty('--on-c', `var(--on-cat${catKey(s.categoryId)})`);
     const counts = [s.learn.length ? '🙋' + s.learn.length : '', s.teach.length ? '🎓' + s.teach.length : ''].filter(Boolean).join(' ');
     const html = `<span class="t">${esc(s.title)}</span>${counts ? `<span class="c">${counts}</span>` : ''}`;
     if (el.innerHTML !== html) el.innerHTML = html;
@@ -366,9 +367,9 @@ function renderSkill() {
       <button data-role="${r}" aria-pressed="${inn(list)}"><span class="ic">${ic}</span><span>${label}</span><b>${list.length}</b></button>
       <div class="faces">${list.map(n => `<span>${esc(n)}</span>`).join('')}</div></section>`;
   const focused = document.activeElement && document.activeElement.dataset.role;  // keep focus on the pressed toggle
-  $('#skillBody').setAttribute('style', catVars(s.category));
+  $('#skillBody').setAttribute('style', catVars(s.categoryId));
   $('#skillBody').innerHTML = `<button type="button" class="x" data-close aria-label="Close">×</button>
-    <span class="tag">${esc(S.categories.includes(s.category) ? s.category : 'Other')}</span>
+    <span class="tag">${esc(catName(s.categoryId))}</span>
     <h2>${esc(s.title)}</h2>
     ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
     <div class="roles">${role('learn', '🙋', 'I want to learn', s.learn)}${role('teach', '🎓', 'I can teach', s.teach)}</div>
@@ -397,7 +398,7 @@ function openAdd() {
   $('#catPick').hidden = false;
   // one colour per category: offer "+ New" only while a colour is free
   $('#catPick').innerHTML = S.categories.map(c =>
-    `<label><input type="radio" name="cat" value="${esc(c)}" required><span style="${catVars(c)}">${esc(c)}</span></label>`).join('') +
+    `<label><input type="radio" name="cat" value="${esc(c.id)}" required><span style="${catVars(c.id)}">${esc(c.name)}</span></label>`).join('') +
     (S.categories.length < 8 ? `<label><input type="radio" name="cat" value="__new" required><span style="--c:var(--mut);--on-c:var(--bg)">+ New</span></label>` : '');
   syncNewCat();
   $('#dAdd').showModal(); $('#addTitle').focus();
@@ -405,7 +406,7 @@ function openAdd() {
 $('#addTitle').addEventListener('input', e => {
   const q = key(e.target.value);
   const hits = q.length < 2 ? [] : skills().filter(s => key(s.title).includes(q)).slice(0, 5);
-  $('#matches').innerHTML = hits.length ? 'Already here: ' + hits.map(s => `<button type="button" class="chip ${s.teach.length ? '' : 'none'}" style="${catVars(s.category)}" data-match="${esc(s.id)}">${esc(s.title)}</button>`).join('') : '';
+  $('#matches').innerHTML = hits.length ? 'Already here: ' + hits.map(s => `<button type="button" class="chip ${s.teach.length ? '' : 'none'}" style="${catVars(s.categoryId)}" data-match="${esc(s.id)}">${esc(s.title)}</button>`).join('') : '';
   // joining an existing skill keeps its category, so no need to pick one
   const exact = skills().some(s => key(s.title) === q);
   $('#catPick').hidden = exact;
@@ -424,16 +425,18 @@ $('#fAdd').addEventListener('submit', e => {
   const title = $('#addTitle').value.trim(), desc = $('#addDesc').value.trim();
   const picked = $('#catPick input:checked');
   const isNew = !!picked && picked.value === '__new' && !$('#catPick').hidden;
-  const category = isNew ? $('#newCat').value.trim() : picked ? picked.value : '';
+  const newName = isNew ? $('#newCat').value.trim() : '';
   ensureMe(() => {
     $('#dAdd').close();
     const existing = skills().find(s => key(s.title) === key(title));
     const id = existing ? existing.id : 'tmp-' + Date.now();
     const made = isNew
-      ? write('addCategory', [me, category], () => { if (!S.categories.some(c => key(c) === key(category))) S.categories.push(category); })
+      ? write('addCategory', [me, newName], () => { if (!S.categories.some(c => key(c.name) === key(newName))) S.categories.push({ id: 'tmp-cat', name: newName }); })
       : Promise.resolve(true);
-    made.then(ok => ok && write('addSkill', [me, title, desc, role, category], () => {
-      if (!existing) S.skills.push({ id, title, description: desc, category, addedBy: me });
+    // a new category's id comes back from the server; look it up by name once it has answered
+    const catId = () => isNew ? (S.categories.find(c => key(c.name) === key(newName)) || {}).id : picked ? picked.value : '';
+    made.then(ok => ok && write('addSkill', [me, title, desc, role, catId()], () => {
+      if (!existing) S.skills.push({ id, title, description: desc, categoryId: catId(), addedBy: me });
       if (!S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me))) S.links.push({ skillId: id, name: me, role });
     }).then(ok => {
       if (!ok) return;
