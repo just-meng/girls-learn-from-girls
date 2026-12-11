@@ -17,13 +17,13 @@ function server() {
   return { ctx, gas };
 }
 
-// people | skill titles | "title:name:role" links
+// people | "title (category)" | "title:name:role" links
 function summary(ctx) {
   const s = JSON.parse(ctx.getState());
   const title = id => s.skills.find(k => k.id === id).title;
   return {
     people: s.people,
-    skills: s.skills.map(k => k.title),
+    skills: s.skills.map(k => `${k.title} (${k.category})`),
     links: s.links.map(l => `${title(l.skillId)}:${l.name}:${l.role}`),
   };
 }
@@ -37,35 +37,40 @@ const CASES = [
     expect: { people: ['Anna'], skills: [], links: [] } },
   { name: 'same name differently cased is taken', steps: [anna, ['join', '  anna ', 'other@x.org']], error: /taken/ },
   { name: 'bad email refused', steps: [['join', 'Anna', 'anna@']], error: /email/ },
-  { name: 'unknown person cannot act', steps: [['addSkill', 'Ghost', 'Python', '', 'learn']], error: /who you are/ },
+  { name: 'unknown person cannot act', steps: [['addSkill', 'Ghost', 'Python', '', 'learn', 'Coding']], error: /who you are/ },
 
   // skills: one per title; links are idempotent
   { name: 'adding an existing title (any case) joins it',
-    steps: [anna, bea, ['addSkill', 'Anna', 'Python', '', 'teach'], ['addSkill', 'Bea', ' python ', '', 'learn'],
-      ['addSkill', 'Bea', 'Python', '', 'learn']],
-    expect: { people: ['Anna', 'Bea'], skills: ['Python'], links: ['Python:Anna:teach', 'Python:Bea:learn'] } },
+    steps: [anna, bea, ['addSkill', 'Anna', 'Python', '', 'teach', 'Coding'], ['addSkill', 'Bea', ' python ', '', 'learn', 'Coding'],
+      ['addSkill', 'Bea', 'Python', '', 'learn', 'Coding']],
+    expect: { people: ['Anna', 'Bea'], skills: ['Python (Coding)'], links: ['Python:Anna:teach', 'Python:Bea:learn'] } },
 
-  { name: 'skill name over 30 characters refused', steps: [anna, ['addSkill', 'Anna', 'x'.repeat(31), '', 'learn']], error: /30 characters/ },
+  { name: 'skill name over 30 characters refused', steps: [anna, ['addSkill', 'Anna', 'x'.repeat(31), '', 'learn', 'Coding']], error: /30 characters/ },
+
+  { name: 'new skill needs a known category', steps: [anna, ['addSkill', 'Anna', 'Knitting', '', 'learn', 'Gardening']], error: /category/ },
+  { name: 'joining an existing skill keeps its category',
+    steps: [anna, bea, ['addSkill', 'Anna', 'Python', '', 'teach', 'Coding'], ['addSkill', 'Bea', 'python', '', 'learn', 'Career']],
+    expect: { people: ['Anna', 'Bea'], skills: ['Python (Coding)'], links: ['Python:Anna:teach', 'Python:Bea:learn'] } },
 
   // toggle: tap on, tap off
   { name: 'toggle twice removes the link',
-    steps: [anna, ['addSkill', 'Anna', 'R', '', 'teach'], ['toggle', 'Anna', '00000001', 'learn'], ['toggle', 'Anna', '00000001', 'learn']],
-    expect: { people: ['Anna'], skills: ['R'], links: ['R:Anna:teach'] } },
+    steps: [anna, ['addSkill', 'Anna', 'R', '', 'teach', 'Coding'], ['toggle', 'Anna', '00000001', 'learn'], ['toggle', 'Anna', '00000001', 'learn']],
+    expect: { people: ['Anna'], skills: ['R (Coding)'], links: ['R:Anna:teach'] } },
 
   // remove: only the creator, only while nobody else joined
   { name: 'creator removes her lonely skill',
-    steps: [anna, ['addSkill', 'Anna', 'R', '', 'teach'], ['removeSkill', 'Anna', '00000001']],
+    steps: [anna, ['addSkill', 'Anna', 'R', '', 'teach', 'Coding'], ['removeSkill', 'Anna', '00000001']],
     expect: { people: ['Anna'], skills: [], links: [] } },
   { name: 'someone else cannot remove it',
-    steps: [anna, bea, ['addSkill', 'Anna', 'R', '', 'teach'], ['removeSkill', 'Bea', '00000001']], error: /Only the person/ },
+    steps: [anna, bea, ['addSkill', 'Anna', 'R', '', 'teach', 'Coding'], ['removeSkill', 'Bea', '00000001']], error: /Only the person/ },
   { name: 'cannot remove once others joined',
-    steps: [anna, bea, ['addSkill', 'Anna', 'R', '', 'teach'], ['toggle', 'Bea', '00000001', 'learn'], ['removeSkill', 'Anna', '00000001']],
+    steps: [anna, bea, ['addSkill', 'Anna', 'R', '', 'teach', 'Coding'], ['toggle', 'Bea', '00000001', 'learn'], ['removeSkill', 'Anna', '00000001']],
     error: /Others have joined/ },
 
   // text that looks like a formula is stored as text, not executed by Sheets
   { name: 'formula-looking input stays text',
-    steps: [anna, ['addSkill', 'Anna', '=HYPERLINK("x")', '', 'learn']],
-    expect: { people: ['Anna'], skills: ['=HYPERLINK("x")'], links: ['=HYPERLINK("x"):Anna:learn'] } },
+    steps: [anna, ['addSkill', 'Anna', '=HYPERLINK("x")', '', 'learn', 'Coding']],
+    expect: { people: ['Anna'], skills: ['=HYPERLINK("x") (Coding)'], links: ['=HYPERLINK("x"):Anna:learn'] } },
 ];
 
 for (const c of CASES) {

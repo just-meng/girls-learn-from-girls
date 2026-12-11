@@ -4,7 +4,7 @@
  * Data lives in the Google Sheet this script is attached to, in three tabs
  * (created automatically on first use):
  *   people : name | email | joined          (name is the unique key)
- *   skills : id | title | description | addedBy | added
+ *   skills : id | title | description | category | addedBy | added
  *   links  : skillId | name | role | added  (role = "teach" or "learn")
  *
  * Emails stay in the sheet: they are never sent to the page.
@@ -12,10 +12,12 @@
 
 const SHEETS = {
   people: ['name', 'email', 'joined'],
-  skills: ['id', 'title', 'description', 'addedBy', 'added'],
+  skills: ['id', 'title', 'description', 'category', 'addedBy', 'added'],
   links: ['skillId', 'name', 'role', 'added'],
 };
 const ROLES = ['teach', 'learn'];
+// Fixed list; the page colours them in this order. Fix a skill's category by editing the sheet.
+const CATEGORIES = ['Methods & stats', 'Coding', 'Tools', 'Career', 'Communication'];
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -31,10 +33,11 @@ function getState() {
   const hit = cache.get('state');
   if (hit) return hit;
   const state = JSON.stringify({
+    categories: CATEGORIES,
     people: rows_('people').map(p => String(p.name)),
     skills: rows_('skills').map(s => ({
       id: String(s.id), title: String(s.title),
-      description: String(s.description), addedBy: String(s.addedBy),
+      description: String(s.description), category: String(s.category || ''), addedBy: String(s.addedBy),
     })),
     links: rows_('links').map(l => ({
       skillId: String(l.skillId), name: String(l.name), role: String(l.role),
@@ -64,8 +67,8 @@ function join(name, email) {
   });
 }
 
-/** Add a skill (or join the existing one with the same name) as teacher or learner. */
-function addSkill(name, title, description, role) {
+/** Add a skill (or join the existing one with the same name, keeping its category) as teacher or learner. */
+function addSkill(name, title, description, role, category) {
   return locked_(() => {
     const who = person_(name);
     role = role_(role);
@@ -74,8 +77,9 @@ function addSkill(name, title, description, role) {
     if (!title || title.length > 30) throw new Error('Skill name: up to 30 characters, please.');
     let skill = rows_('skills').find(s => key_(s.title) === key_(title));
     if (!skill) {
+      if (CATEGORIES.indexOf(category) < 0) throw new Error('Pick a category.');
       skill = { id: Utilities.getUuid().slice(0, 8) };
-      sheet_('skills').appendRow([skill.id, safe_(title), safe_(description), safe_(who), new Date()]);
+      sheet_('skills').appendRow([skill.id, safe_(title), safe_(description), category, safe_(who), new Date()]);
     }
     const has = rows_('links').some(l =>
       String(l.skillId) === String(skill.id) && key_(l.name) === key_(who) && l.role === role);
