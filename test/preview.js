@@ -24,6 +24,10 @@ add('Eli','Negotiating a postdoc offer','','learn'); add('Gina','Negotiating a p
 add('Fatma','Notion','Project management for lab and life','teach');
 add('Gina','Mixed models in R','lme4, random effects','learn');
 add('Dana','Poster design','','teach'); add('Anna','R','','learn');
+addCategory('Bea', 'Wellbeing'); addCategory('Eli', 'Funding');
+addSkill('Bea', 'Desk yoga', 'Ten minutes between imaging sessions', 'teach', 'Wellbeing');
+['Chiara', 'Eli'].forEach(n => toggle(n, id('Desk yoga'), 'learn'));
+addSkill('Eli', 'Grant writing', '', 'learn', 'Funding'); toggle('Fatma', id('Grant writing'), 'learn');
 ` : '';
 
 const shim = `
@@ -40,11 +44,12 @@ window.google = { script: { get run() {
 
 // ---- colour-theme picker (prototype only): each theme = 5 category fills, in CATEGORIES order ----
 const PALETTES = [
-  ['okabe-lab', 'Okabe Lab A2 (yours)', ['#0072B2', '#009E73', '#7C9AB6', '#CC79A7', '#D55E00']],
-  ['okabe-ito', 'Okabe–Ito classic',    ['#0072B2', '#009E73', '#56B4E9', '#CC79A7', '#E69F00']],
-  ['tol-muted', 'Tol muted',            ['#332288', '#117733', '#88CCEE', '#CC6677', '#DDCC77']],
-  ['tol-bright', 'Tol bright',          ['#4477AA', '#228833', '#66CCEE', '#EE6677', '#CCBB44']],
-  ['ibm', 'IBM',                        ['#648FFF', '#785EF0', '#DC267F', '#FE6100', '#FFB000']],
+  ['tol-light', 'Tol light (pastel)',  ['#77AADD', '#EE8866', '#EEDD88', '#FFAABB', '#99DDFF', '#44BB99', '#BBCC33', '#AAAA00']],
+  ['set2', 'Soft (ColorBrewer Set2)',  ['#66C2A5', '#FC8D62', '#8DA0CB', '#E78AC3', '#A6D854', '#FFD92F', '#E5C494', '#B3B3B3']],
+  ['dark2', 'Rich (ColorBrewer Dark2)', ['#1B9E77', '#D95F02', '#7570B3', '#E7298A', '#66A61E', '#E6AB02', '#A6761D', '#666666']],
+  ['tableau', 'Tableau 10',            ['#4E79A7', '#F28E2B', '#E15759', '#76B7B2', '#59A14F', '#EDC948', '#B07AA1', '#FF9DA7']],
+  ['prism', 'Prism (CARTO)',           ['#5F4690', '#1D6996', '#38A6A5', '#0F8554', '#73AF48', '#EDAD08', '#E17C05', '#CC503E']],
+  ['bold', 'Bold (CARTO)',             ['#7F3C8D', '#11A579', '#3969AC', '#F2B701', '#E73F74', '#80BA5A', '#E68310', '#008695']],
 ];
 // text on a fill: white or ink, whichever has the higher WCAG contrast
 const lum = hex => {
@@ -77,10 +82,10 @@ const pickerJs = `<script>
     document.documentElement.dataset.palette = k;
     document.querySelectorAll('.psw').forEach(b => b.setAttribute('aria-checked', b.dataset.p === k));
     document.getElementById('pname').textContent = names[k];
-    try { localStorage.setItem('skillx.palette', k); } catch (e) {}
+    try { localStorage.setItem('skillx.palette8', k); } catch (e) {}
   };
-  let k = 'okabe-lab'; try { k = localStorage.getItem('skillx.palette') || k; } catch (e) {}
-  set(names[k] ? k : 'okabe-lab');
+  let k = 'tol-light'; try { k = localStorage.getItem('skillx.palette8') || k; } catch (e) {}
+  set(names[k] ? k : 'tol-light');
   document.getElementById('proto').addEventListener('click', e => { const b = e.target.closest('.psw'); b && set(b.dataset.p); });
 })();
 </script>`;
