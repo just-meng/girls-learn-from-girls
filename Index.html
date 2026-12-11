@@ -10,22 +10,22 @@
 /* Layout: one packed field of skill circles (area = people involved); a round + floats bottom-right. */
 :root{
   --bg:#fbfafc;--ink:#1f1d2b;--mut:#615e72;--hair:#e4e1ea;--panel:#f2f0f6;
-  --teach:#b8467f;--on-teach:#fff;--need:#b8467f;--need-fill:#fbe8f1;--gold:#d99a00;--err:#b3261e;color-scheme:light;
+  --teach:#b8467f;--on-teach:#fff;--need:#b8467f;--need-fill:#fbe8f1;--err:#b3261e;color-scheme:light;
   --display:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
   --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#16151d;--ink:#eceaf2;--mut:#a6a3b5;--hair:#2d2b38;--panel:#1f1e28;
-  --teach:#e08bba;--on-teach:#2a0f1e;--need:#e08bba;--need-fill:#3a2030;--gold:#f5c542;--err:#ff8a7a;color-scheme:dark}}
+  --teach:#e08bba;--on-teach:#2a0f1e;--need:#e08bba;--need-fill:#3a2030;--err:#ff8a7a;color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#16151d;--ink:#eceaf2;--mut:#a6a3b5;--hair:#2d2b38;--panel:#1f1e28;
-  --teach:#e08bba;--on-teach:#2a0f1e;--need:#e08bba;--need-fill:#3a2030;--gold:#f5c542;--err:#ff8a7a;color-scheme:dark}
+  --teach:#e08bba;--on-teach:#2a0f1e;--need:#e08bba;--need-fill:#3a2030;--err:#ff8a7a;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:hidden}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 [hidden]{display:none!important}
 
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto;padding-block:20px 4px}
@@ -37,7 +37,7 @@ h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:0;letter-spacing:-.02
 .legend .lh{background:var(--teach)}
 .legend .ln{border:2px dashed var(--need);background:var(--need-fill)}
 .legend .lm{background:var(--ink);color:var(--bg);font:700 9px/14px var(--sans);text-align:center;font-style:normal}
-.legend .lr{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--gold);background:var(--panel)}
+.legend .lr{background:var(--teach);animation:hop 2.4s ease-in-out infinite}
 
 #field{position:relative;max-width:1100px;margin:0 auto;min-height:50vh}
 .state{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:24px}
@@ -51,9 +51,8 @@ h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:0;letter-spacing:-.02
 .b .c{font:600 .6em/1.2 var(--sans);opacity:.85;margin-top:.4em;white-space:nowrap}
 .b.has{background:var(--teach);color:var(--on-teach)}
 .b.none{background:var(--need-fill);border:2px dashed var(--need);color:var(--need)}
-/* ripe: gold ring + ✨ badge + a hop every 2.4 s (organiser's choice: the hop runs even with reduced motion) */
-.b.ripe{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--gold);animation:hop 2.4s ease-in-out var(--hop-delay,0s) infinite}
-.b.ripe::before{content:"✨";position:absolute;top:-10px;left:6%;font-size:26px;line-height:1}
+/* ripe = the bubble hops every 2.4 s (organiser's choice: runs even with reduced motion) */
+.b.ripe{animation:hop 2.4s ease-in-out var(--hop-delay,0s) infinite}
 @keyframes hop{0%,55%,100%{transform:none}65%{transform:translateY(-22%) scale(1.03,.97)}75%{transform:translateY(0) scale(1.06,.92)}82%{transform:translateY(-8%)}90%{transform:none}}
 .b.mine::after{content:"✓";position:absolute;top:4%;right:4%;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 12px/22px var(--sans)}
 .b.new{animation:grow .45s ease-out}
@@ -89,7 +88,7 @@ dialog p{margin:0}
 .faces{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .faces span{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--hair)}
 .faces:empty{display:none}
-.ripenote{font-weight:600;text-align:center;padding:8px;border-radius:12px;background:color-mix(in srgb,var(--gold) 22%,transparent)}
+.ripenote{font-weight:600;text-align:center;padding:8px;border-radius:12px;background:var(--need-fill);color:var(--teach)}
 .lnk{border:0;background:none;color:var(--mut);text-decoration:underline;font-size:14px;justify-self:start;padding:4px 0}
 
 input,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--hair);border-radius:12px;background:var(--bg);font-size:16px}
@@ -107,7 +106,7 @@ textarea{min-height:80px;resize:vertical}
 .small{font-size:13px;color:var(--mut)}
 
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:9;max-width:calc(100vw - 120px)}
-@media (prefers-reduced-motion:reduce){*:not(.ripe),*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*:not(.ripe):not(.lr),*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -344,7 +343,7 @@ function renderSkill() {
     <h2>${esc(s.title)}</h2>
     ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
     <div class="roles">${role('learn', '🙋', 'I want to learn', s.learn)}${role('teach', '🎓', 'I can teach', s.teach)}</div>
-    ${s.ripe ? '<p class="ripenote">✨ Ready for a session</p>' : ''}
+    ${s.ripe ? '<p class="ripenote">Ready for a session</p>' : ''}
     ${canRemove ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}`;
   if (focused) { const b = $('#skillBody [data-role="' + focused + '"]'); b && b.focus(); }
 }
