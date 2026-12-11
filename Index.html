@@ -124,7 +124,7 @@ textarea{min-height:80px;resize:vertical}
 
 <header>
   <h1>Skill exchange</h1>
-  <button class="me" id="meBtn">👤 Who are you?</button>
+  <button class="me" id="meBtn" title="Not you? Switch name" hidden></button>
 </header>
 <div class="legend" aria-label="How to read the bubbles">
   <span><i class="lh"></i>has a teacher</span>
@@ -351,7 +351,9 @@ function pop(id) {
 
 // ---------- render ----------
 function render() {
-  $('#meBtn').textContent = me ? '👤 ' + me : '👤 Who are you?';
+  // no sign-in button: people are asked who they are on their first action; afterwards the name shows here
+  $('#meBtn').hidden = !me;
+  $('#meBtn').textContent = '👤 ' + me;
   if (!S) return;
   renderLegend();
   renderField();
