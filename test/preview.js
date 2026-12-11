@@ -76,9 +76,9 @@ const pickerJs = `<script>
     document.documentElement.dataset.variant = k;
     document.querySelectorAll('.vsw').forEach(b => b.setAttribute('aria-checked', b.dataset.v === k));
     document.getElementById('vname').textContent = names[k];
-    try { localStorage.setItem('skillx.variant', k); } catch (e) {}
+    try { localStorage.setItem('skillx.variant2', k); } catch (e) {}
   };
-  let k = 'soft'; try { k = localStorage.getItem('skillx.variant') || k; } catch (e) {}
+  let k = 'soft'; try { k = localStorage.getItem('skillx.variant2') || k; } catch (e) {}
   set(names[k] ? k : 'soft');
   document.getElementById('proto').addEventListener('click', e => { const b = e.target.closest('.vsw'); b && set(b.dataset.v); });
 })();
