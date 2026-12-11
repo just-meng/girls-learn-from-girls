@@ -45,6 +45,8 @@ h1{font:800 clamp(24px,4vw,34px)/1.1 var(--font);margin:0;letter-spacing:-.02em;
 .legend .lm{background:var(--ink);color:var(--bg);font:700 9px/14px var(--font);text-align:center;font-style:normal}
 .legend .lr{background:var(--ink);animation:hop 2.4s ease-in-out infinite}
 
+/* legend sits under the bubbles; bottom padding keeps it clear of the floating + */
+.legends{max-width:1100px;margin:8px auto 0;padding-block:16px 104px;border-top:1px solid var(--hair);display:grid;gap:4px}
 #field{position:relative;max-width:1100px;margin:0 auto;min-height:50vh}
 .state{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:24px}
 .b{position:absolute;border-radius:50%;padding:0 calc(var(--r) * .26);  /* not %: % padding is relative to the PARENT's width */
@@ -127,6 +129,9 @@ textarea{min-height:80px;resize:vertical}
   <h1>Skill exchange</h1>
   <button class="me" id="meBtn">👤 Who are you?</button>
 </header>
+
+<main id="field" aria-label="Skills, most wanted first"><p class="state" id="fieldState">Loading…</p></main>
+<footer class="legends">
 <div class="legend cats" id="cats" aria-label="Categories"></div>
 <div class="legend">
   <span><i class="lh"></i>has a teacher</span>
@@ -135,8 +140,7 @@ textarea{min-height:80px;resize:vertical}
   <span><i class="lr"></i>hops = ready for a session</span>
   <span><i class="lm">✓</i>you're in</span>
 </div>
-
-<main id="field" aria-label="Skills, most wanted first"><p class="state" id="fieldState">Loading…</p></main>
+</footer>
 <button class="fab" id="addBtn" aria-label="Add a skill" title="Add a skill">+</button>
 
 <!-- one skill -->
