@@ -51,9 +51,10 @@ h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:0;letter-spacing:-.02
 .b .c{font:600 .6em/1.2 var(--sans);opacity:.85;margin-top:.4em;white-space:nowrap}
 .b.has{background:var(--teach);color:var(--on-teach)}
 .b.none{background:var(--need-fill);border:2px dashed var(--need);color:var(--need)}
-/* ripe: still gold ring + a hop every few seconds (motion-off viewers keep the ring) */
-.b.ripe{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--gold);animation:hop 3.6s ease-in-out var(--hop-delay,0s) infinite}
-@keyframes hop{0%,72%,100%{transform:none}78%{transform:translateY(-14%) scale(1.02,.98)}84%{transform:translateY(0) scale(1.04,.94)}89%{transform:translateY(-5%)}94%{transform:none}}
+/* ripe: gold ring + ✨ badge + a hop every 2.4 s (organiser's choice: the hop runs even with reduced motion) */
+.b.ripe{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--gold);animation:hop 2.4s ease-in-out var(--hop-delay,0s) infinite}
+.b.ripe::before{content:"✨";position:absolute;top:-10px;left:6%;font-size:26px;line-height:1}
+@keyframes hop{0%,55%,100%{transform:none}65%{transform:translateY(-22%) scale(1.03,.97)}75%{transform:translateY(0) scale(1.06,.92)}82%{transform:translateY(-8%)}90%{transform:none}}
 .b.mine::after{content:"✓";position:absolute;top:4%;right:4%;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 12px/22px var(--sans)}
 .b.new{animation:grow .45s ease-out}
 .b.pop{animation:pop .45s ease-out}
@@ -106,7 +107,7 @@ textarea{min-height:80px;resize:vertical}
 .small{font-size:13px;color:var(--mut)}
 
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:9;max-width:calc(100vw - 120px)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*:not(.ripe),*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -237,7 +238,7 @@ function radii(list, W) {
 // keep inside the field's width. Positions persist per skill so a vote nudges, not reshuffles.
 const pos = {};
 function pack(items, W) {
-  const gap = 26, half = W / 2;
+  const gap = 44, half = W / 2;
   const ps = items.map((it, i) => {
     const p = pos[it.id], a = i * 2.39996, d = 40 * Math.sqrt(i);
     return { id: it.id, r: it.r, x: p ? p.x : Math.cos(a) * d * 1.5, y: p ? p.y : Math.sin(a) * d };
