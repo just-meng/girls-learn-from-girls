@@ -11,7 +11,9 @@ const artifact = process.argv.includes('--artifact');
 
 const demo = process.argv.includes('--demo') ? `
 ['Anna','Bea','Chiara','Dana','Eli','Fatma','Gina'].forEach(n => join(n, n.toLowerCase()+'@example.org'));
-const add = (who, t, d, r) => addSkill(who, t, d, r);
+const CAT = { 'Zotero': 'Tools', 'Notion': 'Tools', 'fMRI preprocessing': 'Methods & stats', 'Mixed models in R': 'Methods & stats',
+  'Python for beginners': 'Coding', 'R': 'Coding', 'Negotiating a postdoc offer': 'Career', 'Poster design': 'Communication' };
+const add = (who, t, d, r) => addSkill(who, t, d, r, CAT[t]);
 const id = t => JSON.parse(getState()).skills.find(s => s.title === t).id;
 add('Anna','Zotero','Managing references for a thesis','teach');
 ['Bea','Chiara','Dana','Eli'].forEach(n => add(n,'Zotero','','learn'));

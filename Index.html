@@ -4,24 +4,28 @@
 <base target="_top">
 <meta charset="utf-8">
 <title>Skill exchange</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap">
 <style>
-/* Colour: filled = has a teacher (--teach); faint fill + dashed = needs one (--need, --need-fill). */
+/* Theme: Okabe Lab A2 (et_psychedelics/dissemination/shared/theme/okabe): white, ink, JetBrains Mono. */
+/* Colour = category (theme accents). Filled = has a teacher; faint tint + dashed = needs one. */
 /* Layout: one packed field of skill circles (area = people involved); a round + floats bottom-right. */
 :root{
-  --bg:#fbfafc;--ink:#1f1d2b;--mut:#615e72;--hair:#e4e1ea;--panel:#f2f0f6;
-  --teach:#b8467f;--on-teach:#fff;--need:#b8467f;--need-fill:#fbe8f1;--err:#b3261e;color-scheme:light;
-  --display:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --bg:#ffffff;--ink:#1d1f2b;--mut:#5a5e6e;--hair:#e6e8ee;--panel:#f5f6f9;--err:#b3261e;color-scheme:light;
+  --font:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  /* categories, in Code.gs CATEGORIES order; --on-* = text on the fill (whichever of white/ink reads better) */
+  --cat0:#0072b2;--on-cat0:#fff;      /* Methods & stats  (ketamine blue) */
+  --cat1:#009e73;--on-cat1:#1d1f2b;   /* Coding           (green) */
+  --cat2:#7c9ab6;--on-cat2:#1d1f2b;   /* Tools            (ket/xyl grey-blue) */
+  --cat3:#cc79a7;--on-cat3:#1d1f2b;   /* Career           (pink) */
+  --cat4:#d55e00;--on-cat4:#1d1f2b;   /* Communication    (LSD vermilion) */
+  --catx:#666666;--on-catx:#fff;      /* anything else    (saline grey) */
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#16151d;--ink:#eceaf2;--mut:#a6a3b5;--hair:#2d2b38;--panel:#1f1e28;
-  --teach:#e08bba;--on-teach:#2a0f1e;--need:#e08bba;--need-fill:#3a2030;--err:#ff8a7a;color-scheme:dark}}
+  --bg:#16171d;--ink:#ecedf2;--mut:#a3a7b6;--hair:#2c2e38;--panel:#1e2028;--err:#ff8a7a;color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#16151d;--ink:#eceaf2;--mut:#a6a3b5;--hair:#2d2b38;--panel:#1f1e28;
-  --teach:#e08bba;--on-teach:#2a0f1e;--need:#e08bba;--need-fill:#3a2030;--err:#ff8a7a;color-scheme:dark}
+  --bg:#16171d;--ink:#ecedf2;--mut:#a3a7b6;--hair:#2c2e38;--panel:#1e2028;--err:#ff8a7a;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:hidden}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -29,32 +33,34 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto;padding-block:20px 4px}
-h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:0;letter-spacing:-.02em;text-wrap:balance}
+h1{font:800 clamp(24px,4vw,34px)/1.1 var(--font);margin:0;letter-spacing:-.02em;text-wrap:balance}
 .me{border:1px solid var(--hair);background:var(--panel);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;font-weight:600;white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;max-width:1100px;margin:8px auto 0;font-size:13px;color:var(--mut)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:50%}
-.legend .lh{background:var(--teach)}
-.legend .ln{border:2px dashed var(--need);background:var(--need-fill)}
-.legend .lm{background:var(--ink);color:var(--bg);font:700 9px/14px var(--sans);text-align:center;font-style:normal}
-.legend .lr{background:var(--teach);animation:hop 2.4s ease-in-out infinite}
+.legend.cats{font-size:14px;font-weight:600;color:var(--ink);margin-top:12px}
+.legend .cat i{background:var(--c)}
+.legend .lh{background:var(--ink)}
+.legend .ln{border:2px dashed var(--ink)}
+.legend .lm{background:var(--ink);color:var(--bg);font:700 9px/14px var(--font);text-align:center;font-style:normal}
+.legend .lr{background:var(--ink);animation:hop 2.4s ease-in-out infinite}
 
 #field{position:relative;max-width:1100px;margin:0 auto;min-height:50vh}
 .state{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:24px}
 .b{position:absolute;border-radius:50%;padding:0 calc(var(--r) * .26);  /* not %: % padding is relative to the PARENT's width */
   border:2px solid transparent;
   display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
-  font-family:var(--display);font-weight:700;line-height:1.08}
+  font-family:var(--font);font-weight:700;line-height:1.08}
 #field.live .b{transition:left .5s,top .5s,width .5s,height .5s,font-size .5s,transform .15s}
 .b:hover{transform:scale(1.04)}
 .b .t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
-.b .c{font:600 .6em/1.2 var(--sans);opacity:.85;margin-top:.4em;white-space:nowrap}
-.b.has{background:var(--teach);color:var(--on-teach)}
-.b.none{background:var(--need-fill);border:2px dashed var(--need);color:var(--need)}
+.b .c{font:600 .6em/1.2 var(--font);opacity:.85;margin-top:.4em;white-space:nowrap}
+.b.has{background:var(--c);color:var(--on-c)}
+.b.none{background:color-mix(in srgb,var(--c) 14%,var(--bg));border:2px dashed var(--c);color:var(--ink)}
 /* ripe = the bubble hops every 2.4 s (organiser's choice: runs even with reduced motion) */
 .b.ripe{animation:hop 2.4s ease-in-out var(--hop-delay,0s) infinite}
 @keyframes hop{0%,55%,100%{transform:none}65%{transform:translateY(-22%) scale(1.03,.97)}75%{transform:translateY(0) scale(1.06,.92)}82%{transform:translateY(-8%)}90%{transform:none}}
-.b.mine::after{content:"✓";position:absolute;top:4%;right:4%;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 12px/22px var(--sans)}
+.b.mine::after{content:"✓";position:absolute;top:4%;right:4%;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 12px/22px var(--font)}
 .b.new{animation:grow .45s ease-out}
 .b.pop{animation:pop .45s ease-out}
 .b.ripe.pop{animation:pop .45s ease-out}
@@ -62,7 +68,7 @@ h1{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:0;letter-spacing:-.02
 @keyframes pop{35%{transform:scale(1.15)}}
 
 .fab{position:fixed;right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:5;
-  width:64px;height:64px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font:500 34px/1 var(--display);
+  width:64px;height:64px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font:500 34px/1 var(--font);
   box-shadow:0 8px 24px color-mix(in srgb,var(--ink) 30%,transparent)}
 .fab:hover{transform:scale(1.06)}
 
@@ -70,38 +76,44 @@ dialog{border:0;padding:0;border-radius:22px;background:var(--bg);color:var(--in
 dialog::backdrop{background:rgba(20,18,30,.45)}
 .dlg{padding:22px;display:grid;gap:14px;position:relative}
 .x{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;background:none;font-size:24px;color:var(--mut)}
-dialog h2{margin:0;padding-right:36px;font:700 22px/1.2 var(--display);text-wrap:balance}
+dialog h2{margin:0;padding-right:36px;font:700 22px/1.2 var(--font);text-wrap:balance}
 dialog p{margin:0}
 .desc{color:var(--mut)}
 @media (max-width:600px){dialog{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}}
 
 .roles{display:grid;gap:10px}
 .role{border-radius:16px;padding:12px;background:var(--panel)}
-.role button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:2px solid currentColor;background:transparent;font-weight:650;text-align:left}
+.role button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:2px solid var(--c);background:var(--bg);color:var(--ink);font-weight:650;text-align:left}
 .role button .ic{font-size:22px}
-.role button b{margin-left:auto;font:700 22px var(--display)}
-.role.learn button{color:var(--need)}
-.role.teach button{color:var(--teach)}
-.role button[aria-pressed=true]{background:currentColor}
-.role.learn button[aria-pressed=true] *{color:var(--bg)}
-.role.teach button[aria-pressed=true] *{color:var(--on-teach)}
+.role button b{margin-left:auto;font:700 22px var(--font)}
+.role.learn button{border-style:dashed}
+.role button[aria-pressed=true]{background:var(--c);color:var(--on-c);border-style:solid}
 .faces{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .faces span{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--hair)}
 .faces:empty{display:none}
-.ripenote{font-weight:600;text-align:center;padding:8px;border-radius:12px;background:var(--need-fill);color:var(--teach)}
+.ripenote{font-weight:600;text-align:center;padding:8px;border-radius:12px;background:color-mix(in srgb,var(--c) 16%,var(--bg));color:var(--ink)}
+.tag{justify-self:start;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--c);color:var(--on-c)}
 .lnk{border:0;background:none;color:var(--mut);text-decoration:underline;font-size:14px;justify-self:start;padding:4px 0}
 
 input,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--hair);border-radius:12px;background:var(--bg);font-size:16px}
 textarea{min-height:80px;resize:vertical}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{min-height:48px;border-radius:12px;border:0;font-weight:650;padding:0 14px;background:var(--ink);color:var(--bg)}
-.btn.learn{background:var(--need);color:var(--bg)}
-.btn.teach{background:var(--teach);color:var(--on-teach)}
+.btn.learn{background:transparent;color:var(--ink);border:2px dashed var(--ink)}
+.btn.teach{background:var(--ink);color:var(--bg)}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--hair)}
 .btn:disabled{opacity:.5}
 .matches{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
-.chip{border-radius:999px;padding:4px 12px;font-weight:600;font-size:14px;border:2px solid var(--teach);background:var(--teach);color:var(--on-teach)}
-.chip.none{background:transparent;border:2px dashed var(--need);color:var(--need)}
+.chip{border-radius:999px;padding:4px 12px;font-weight:600;font-size:14px;border:2px solid var(--c);background:var(--c);color:var(--on-c)}
+.chip.none{background:color-mix(in srgb,var(--c) 14%,var(--bg));border-style:dashed;color:var(--ink)}
+.catpick{display:flex;flex-wrap:wrap;gap:8px}
+.catpick label{display:block}
+.catpick input{position:absolute;opacity:0;width:1px;height:1px}
+.catpick span{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:999px;border:2px solid var(--c);font-size:14px;font-weight:600;cursor:pointer}
+.catpick span::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.catpick input:checked+span{background:var(--c);color:var(--on-c)}
+.catpick input:checked+span::before{background:var(--on-c)}
+.catpick input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
 .err{color:var(--err);font-size:14px;font-weight:600}
 .small{font-size:13px;color:var(--mut)}
 
@@ -115,11 +127,12 @@ textarea{min-height:80px;resize:vertical}
   <h1>Skill exchange</h1>
   <button class="me" id="meBtn">👤 Who are you?</button>
 </header>
+<div class="legend cats" id="cats" aria-label="Categories"></div>
 <div class="legend">
   <span><i class="lh"></i>has a teacher</span>
   <span><i class="ln"></i>needs a teacher</span>
   <span>bigger = more people</span>
-  <span><i class="lr"></i>ready for a session</span>
+  <span><i class="lr"></i>hops = ready for a session</span>
   <span><i class="lm">✓</i>you're in</span>
 </div>
 
@@ -135,6 +148,7 @@ textarea{min-height:80px;resize:vertical}
   <h2>New skill</h2>
   <input id="addTitle" name="title" required maxlength="30" placeholder="Skill, e.g. Zotero" aria-label="Skill name (up to 30 characters)">
   <div class="matches" id="matches"></div>
+  <div class="catpick" id="catPick" role="radiogroup" aria-label="Category"></div>
   <textarea id="addDesc" name="desc" maxlength="400" placeholder="What's it about? (optional)" aria-label="Description"></textarea>
   <div class="two">
     <button class="btn learn" name="role" value="learn">🙋 I want to learn</button>
@@ -220,6 +234,14 @@ function skills() {
     mine: !!me && [...s.teach, ...s.learn].some(n => key(n) === key(me)),
   }));
 }
+// category → colour tokens (unknown / blank → grey "Other")
+function catKey(cat) { const i = S.categories.indexOf(cat); return i < 0 ? 'x' : i; }
+const catVars = cat => `--c:var(--cat${catKey(cat)});--on-c:var(--on-cat${catKey(cat)})`;
+function renderLegend() {
+  const other = S.skills.some(s => S.categories.indexOf(s.category) < 0);
+  $('#cats').innerHTML = [...S.categories, ...(other ? ['Other'] : [])]
+    .map(c => `<span class="cat" style="${catVars(c)}"><i></i>${esc(c)}</span>`).join('');
+}
 const ensureMe = fn => { if (me) fn(); else { pending = fn; openWho(); } };
 
 // ---------- bubble field ----------
@@ -258,10 +280,10 @@ function pack(items, W) {
 }
 
 // Font grows with the bubble, but shrinks so the longest word fits on one line
-// (inner width ≈ 1.48 r; a bold Space Grotesk character ≈ 0.62 em wide).
+// (inner width ≈ 1.48 r; a JetBrains Mono character is 0.6 em wide, 0.7 leaves a visible margin).
 function fontFor(title, r) {
   const longest = Math.max(...title.split(/\s+/).map(w => w.length));
-  return Math.max(10, Math.min(34, r * 0.3, 1.48 * r / (0.62 * longest)));
+  return Math.max(10, Math.min(34, r * 0.3, 1.48 * r / (0.7 * longest)));
 }
 
 const els = new Map();
@@ -295,6 +317,8 @@ function renderField() {
     el.style.setProperty('--hop-delay', (i * 0.7) + 's');  // stagger hops
     el.classList.toggle('mine', s.mine);
     el.classList.add('b');
+    el.style.setProperty('--c', `var(--cat${catKey(s.category)})`);
+    el.style.setProperty('--on-c', `var(--on-cat${catKey(s.category)})`);
     const counts = [s.learn.length ? '🙋' + s.learn.length : '', s.teach.length ? '🎓' + s.teach.length : ''].filter(Boolean).join(' ');
     const html = `<span class="t">${esc(s.title)}</span>${counts ? `<span class="c">${counts}</span>` : ''}`;
     if (el.innerHTML !== html) el.innerHTML = html;
@@ -326,6 +350,7 @@ function pop(id) {
 function render() {
   $('#meBtn').textContent = me ? '👤 ' + me : '👤 Who are you?';
   if (!S) return;
+  renderLegend();
   renderField();
   if (openId) renderSkill();
 }
@@ -339,7 +364,9 @@ function renderSkill() {
       <button data-role="${r}" aria-pressed="${inn(list)}"><span class="ic">${ic}</span><span>${label}</span><b>${list.length}</b></button>
       <div class="faces">${list.map(n => `<span>${esc(n)}</span>`).join('')}</div></section>`;
   const focused = document.activeElement && document.activeElement.dataset.role;  // keep focus on the pressed toggle
+  $('#skillBody').setAttribute('style', catVars(s.category));
   $('#skillBody').innerHTML = `<button type="button" class="x" data-close aria-label="Close">×</button>
+    <span class="tag">${esc(S.categories.includes(s.category) ? s.category : 'Other')}</span>
     <h2>${esc(s.title)}</h2>
     ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
     <div class="roles">${role('learn', '🙋', 'I want to learn', s.learn)}${role('teach', '🎓', 'I can teach', s.teach)}</div>
@@ -365,23 +392,31 @@ function toggleRole(id, role) {
 // ---------- add dialog ----------
 function openAdd() {
   const f = $('#fAdd'); f.reset(); $('#matches').innerHTML = '';
+  $('#catPick').hidden = false;
+  $('#catPick').innerHTML = S.categories.map(c =>
+    `<label><input type="radio" name="cat" value="${esc(c)}" required><span style="${catVars(c)}">${esc(c)}</span></label>`).join('');
   $('#dAdd').showModal(); $('#addTitle').focus();
 }
 $('#addTitle').addEventListener('input', e => {
   const q = key(e.target.value);
   const hits = q.length < 2 ? [] : skills().filter(s => key(s.title).includes(q)).slice(0, 5);
-  $('#matches').innerHTML = hits.length ? 'Already here: ' + hits.map(s => `<button type="button" class="chip ${s.teach.length ? '' : 'none'}" data-match="${esc(s.id)}">${esc(s.title)}</button>`).join('') : '';
+  $('#matches').innerHTML = hits.length ? 'Already here: ' + hits.map(s => `<button type="button" class="chip ${s.teach.length ? '' : 'none'}" style="${catVars(s.category)}" data-match="${esc(s.id)}">${esc(s.title)}</button>`).join('') : '';
+  // joining an existing skill keeps its category, so no need to pick one
+  const exact = skills().some(s => key(s.title) === q);
+  $('#catPick').hidden = exact;
+  $('#catPick').querySelectorAll('input').forEach(i => i.required = !exact);
 });
 $('#fAdd').addEventListener('submit', e => {
   e.preventDefault();
   const role = (e.submitter && e.submitter.value) || 'learn';
   const title = $('#addTitle').value.trim(), desc = $('#addDesc').value.trim();
+  const picked = $('#catPick input:checked'), category = picked ? picked.value : '';
   ensureMe(() => {
     $('#dAdd').close();
     const existing = skills().find(s => key(s.title) === key(title));
     const id = existing ? existing.id : 'tmp-' + Date.now();
-    write('addSkill', [me, title, desc, role], () => {
-      if (!existing) S.skills.push({ id, title, description: desc, addedBy: me });
+    write('addSkill', [me, title, desc, role, category], () => {
+      if (!existing) S.skills.push({ id, title, description: desc, category, addedBy: me });
       if (!S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me))) S.links.push({ skillId: id, name: me, role });
     }).then(ok => {
       if (!ok) return;
