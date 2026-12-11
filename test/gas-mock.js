@@ -1,0 +1,41 @@
+// In-memory stand-ins for the Apps Script services Code.gs uses.
+// Works in Node (vm context) and in a browser (window globals) for local previews.
+function makeGas() {
+  const book = {};
+  const sheet = (name) => {
+    const rows = [];
+    return {
+      rows,
+      appendRow(r) {
+        // Like Sheets: a leading ' forces plain text; a leading = becomes a formula.
+        rows.push(r.map(v => typeof v === 'string' && v[0] === "'" ? v.slice(1)
+          : typeof v === 'string' && v[0] === '=' ? { formula: v } : v));
+      },
+      getDataRange() {
+        const w = Math.max(0, ...rows.map(r => r.length));
+        return { getValues: () => rows.map(r => Array.from({ length: w }, (_, i) => r[i] ?? '')) };
+      },
+      deleteRow(n) { rows.splice(n - 1, 1); },
+      setFrozenRows() {},
+    };
+  };
+  const cache = new Map();
+  let uuid = 0;
+  return {
+    book,
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => ({
+        getSheetByName: n => book[n] || null,
+        insertSheet: n => (book[n] = sheet(n)),
+      }),
+      flush() {},
+    },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    CacheService: { getScriptCache: () => ({
+      get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k),
+    }) },
+    Utilities: { getUuid: () => String(++uuid).padStart(8, '0') + '-xxxx' },
+    HtmlService: {},
+  };
+}
+if (typeof module !== 'undefined') module.exports = { makeGas };
