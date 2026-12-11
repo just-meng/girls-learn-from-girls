@@ -7,18 +7,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap">
 <style>
 /* Theme: Okabe Lab A2 (et_psychedelics/dissemination/shared/theme/okabe): white, ink, JetBrains Mono. */
-/* Colour = category (theme accents). Filled = has a teacher; faint tint + dashed = needs one. */
+/* Colour = category. Filled = has a teacher; faint tint + dashed = needs one. */
 /* Layout: one packed field of skill circles (area = people involved); a round + floats bottom-right. */
 :root{
   --bg:#ffffff;--ink:#1d1f2b;--mut:#5a5e6e;--hair:#e6e8ee;--panel:#f5f6f9;--err:#b3261e;color-scheme:light;
   --font:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
-  /* categories, in Code.gs CATEGORIES order; --on-* = text on the fill (whichever of white/ink reads better) */
-  --cat0:#0072b2;--on-cat0:#fff;      /* Methods & stats  (ketamine blue) */
-  --cat1:#009e73;--on-cat1:#1d1f2b;   /* Coding           (green) */
-  --cat2:#7c9ab6;--on-cat2:#1d1f2b;   /* Tools            (ket/xyl grey-blue) */
-  --cat3:#cc79a7;--on-cat3:#1d1f2b;   /* Career           (pink) */
-  --cat4:#d55e00;--on-cat4:#1d1f2b;   /* Communication    (LSD vermilion) */
-  --catx:#666666;--on-catx:#fff;      /* anything else    (saline grey) */
+  /* 8 category colours, in the order of the sheet's categories tab (max 8 categories).
+     Default palette: Paul Tol "light". --on-* = text on the fill (higher WCAG contrast of white/ink). */
+  --cat0:#77aadd;--on-cat0:#1d1f2b;--cat1:#ee8866;--on-cat1:#1d1f2b;--cat2:#eedd88;--on-cat2:#1d1f2b;--cat3:#ffaabb;--on-cat3:#1d1f2b;
+  --cat4:#99ddff;--on-cat4:#1d1f2b;--cat5:#44bb99;--on-cat5:#1d1f2b;--cat6:#bbcc33;--on-cat6:#1d1f2b;--cat7:#aaaa00;--on-cat7:#1d1f2b;
+  --catx:#666666;--on-catx:#fff;      /* category not in the list → grey "Other" */
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#16171d;--ink:#ecedf2;--mut:#a3a7b6;--hair:#2c2e38;--panel:#1e2028;--err:#ff8a7a;color-scheme:dark}}
@@ -35,10 +33,9 @@ button{cursor:pointer}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto;padding-block:20px 4px}
 h1{font:800 clamp(24px,4vw,34px)/1.1 var(--font);margin:0;letter-spacing:-.02em;text-wrap:balance}
 .me{border:1px solid var(--hair);background:var(--panel);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;font-weight:600;white-space:nowrap}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;max-width:1100px;margin:8px auto 0;font-size:13px;color:var(--mut)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;max-width:1100px;margin:10px auto 0;font-size:14px;color:var(--ink)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:50%}
-.legend.cats{font-size:14px;font-weight:600;color:var(--ink);margin-top:12px}
 .legend .cat i{background:var(--c)}
 .legend .lh{background:var(--ink)}
 .legend .ln{border:2px dashed var(--ink)}
@@ -46,7 +43,7 @@ h1{font:800 clamp(24px,4vw,34px)/1.1 var(--font);margin:0;letter-spacing:-.02em;
 .legend .lr{background:var(--ink);animation:hop 2.4s ease-in-out infinite}
 
 /* legend sits under the bubbles; bottom padding keeps it clear of the floating + */
-.legends{max-width:1100px;margin:8px auto 0;padding-block:16px 104px;border-top:1px solid var(--hair);display:grid;gap:4px}
+.legends{max-width:1100px;margin:8px auto 0;padding-block:6px 104px;border-top:1px solid var(--hair)}
 #field{position:relative;max-width:1100px;margin:0 auto;min-height:50vh}
 .state{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:24px}
 .b{position:absolute;border-radius:50%;padding:0 calc(var(--r) * .26);  /* not %: % padding is relative to the PARENT's width */
@@ -58,7 +55,7 @@ h1{font:800 clamp(24px,4vw,34px)/1.1 var(--font);margin:0;letter-spacing:-.02em;
 .b .t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
 .b .c{font:600 .6em/1.2 var(--font);opacity:.85;margin-top:.4em;white-space:nowrap}
 .b.has{background:var(--c);color:var(--on-c)}
-.b.none{background:color-mix(in srgb,var(--c) 14%,var(--bg));border:2px dashed var(--c);color:var(--ink)}
+.b.none{background:color-mix(in srgb,var(--c) 22%,var(--bg));border:2px dashed var(--c);color:var(--ink)}
 /* ripe = the bubble hops every 2.4 s (organiser's choice: runs even with reduced motion) */
 .b.ripe{animation:hop 2.4s ease-in-out var(--hop-delay,0s) infinite}
 @keyframes hop{0%,55%,100%{transform:none}65%{transform:translateY(-22%) scale(1.03,.97)}75%{transform:translateY(0) scale(1.06,.92)}82%{transform:translateY(-8%)}90%{transform:none}}
@@ -107,7 +104,7 @@ textarea{min-height:80px;resize:vertical}
 .btn:disabled{opacity:.5}
 .matches{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
 .chip{border-radius:999px;padding:4px 12px;font-weight:600;font-size:14px;border:2px solid var(--c);background:var(--c);color:var(--on-c)}
-.chip.none{background:color-mix(in srgb,var(--c) 14%,var(--bg));border-style:dashed;color:var(--ink)}
+.chip.none{background:color-mix(in srgb,var(--c) 22%,var(--bg));border-style:dashed;color:var(--ink)}
 .catpick{display:flex;flex-wrap:wrap;gap:8px}
 .catpick label{display:block}
 .catpick input{position:absolute;opacity:0;width:1px;height:1px}
@@ -129,17 +126,17 @@ textarea{min-height:80px;resize:vertical}
   <h1>Skill exchange</h1>
   <button class="me" id="meBtn">👤 Who are you?</button>
 </header>
-
-<main id="field" aria-label="Skills, most wanted first"><p class="state" id="fieldState">Loading…</p></main>
-<footer class="legends">
-<div class="legend cats" id="cats" aria-label="Categories"></div>
-<div class="legend">
+<div class="legend" aria-label="How to read the bubbles">
   <span><i class="lh"></i>has a teacher</span>
   <span><i class="ln"></i>needs a teacher</span>
   <span>bigger = more people</span>
   <span><i class="lr"></i>hops = ready for a session</span>
   <span><i class="lm">✓</i>you're in</span>
 </div>
+
+<main id="field" aria-label="Skills, most wanted first"><p class="state" id="fieldState">Loading…</p></main>
+<footer class="legends">
+<div class="legend cats" id="cats" aria-label="Categories"></div>
 </footer>
 <button class="fab" id="addBtn" aria-label="Add a skill" title="Add a skill">+</button>
 
@@ -153,6 +150,7 @@ textarea{min-height:80px;resize:vertical}
   <input id="addTitle" name="title" required maxlength="30" placeholder="Skill, e.g. Zotero" aria-label="Skill name (up to 30 characters)">
   <div class="matches" id="matches"></div>
   <div class="catpick" id="catPick" role="radiogroup" aria-label="Category"></div>
+  <input id="newCat" maxlength="20" placeholder="New category, e.g. Wellbeing" aria-label="New category name" hidden>
   <textarea id="addDesc" name="desc" maxlength="400" placeholder="What's it about? (optional)" aria-label="Description"></textarea>
   <div class="two">
     <button class="btn learn" name="role" value="learn">🙋 I want to learn</button>
@@ -397,8 +395,11 @@ function toggleRole(id, role) {
 function openAdd() {
   const f = $('#fAdd'); f.reset(); $('#matches').innerHTML = '';
   $('#catPick').hidden = false;
+  // one colour per category: offer "+ New" only while a colour is free
   $('#catPick').innerHTML = S.categories.map(c =>
-    `<label><input type="radio" name="cat" value="${esc(c)}" required><span style="${catVars(c)}">${esc(c)}</span></label>`).join('');
+    `<label><input type="radio" name="cat" value="${esc(c)}" required><span style="${catVars(c)}">${esc(c)}</span></label>`).join('') +
+    (S.categories.length < 8 ? `<label><input type="radio" name="cat" value="__new" required><span style="--c:var(--mut);--on-c:var(--bg)">+ New</span></label>` : '');
+  syncNewCat();
   $('#dAdd').showModal(); $('#addTitle').focus();
 }
 $('#addTitle').addEventListener('input', e => {
@@ -409,17 +410,29 @@ $('#addTitle').addEventListener('input', e => {
   const exact = skills().some(s => key(s.title) === q);
   $('#catPick').hidden = exact;
   $('#catPick').querySelectorAll('input').forEach(i => i.required = !exact);
+  syncNewCat();
 });
+function syncNewCat() {
+  const on = !$('#catPick').hidden && !!$('#catPick input[value="__new"]:checked');
+  $('#newCat').hidden = !on; $('#newCat').required = on;
+  if (on && document.activeElement && document.activeElement.name === 'cat') $('#newCat').focus();
+}
+$('#catPick').addEventListener('change', syncNewCat);
 $('#fAdd').addEventListener('submit', e => {
   e.preventDefault();
   const role = (e.submitter && e.submitter.value) || 'learn';
   const title = $('#addTitle').value.trim(), desc = $('#addDesc').value.trim();
-  const picked = $('#catPick input:checked'), category = picked ? picked.value : '';
+  const picked = $('#catPick input:checked');
+  const isNew = !!picked && picked.value === '__new' && !$('#catPick').hidden;
+  const category = isNew ? $('#newCat').value.trim() : picked ? picked.value : '';
   ensureMe(() => {
     $('#dAdd').close();
     const existing = skills().find(s => key(s.title) === key(title));
     const id = existing ? existing.id : 'tmp-' + Date.now();
-    write('addSkill', [me, title, desc, role, category], () => {
+    const made = isNew
+      ? write('addCategory', [me, category], () => { if (!S.categories.some(c => key(c) === key(category))) S.categories.push(category); })
+      : Promise.resolve(true);
+    made.then(ok => ok && write('addSkill', [me, title, desc, role, category], () => {
       if (!existing) S.skills.push({ id, title, description: desc, category, addedBy: me });
       if (!S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me))) S.links.push({ skillId: id, name: me, role });
     }).then(ok => {
@@ -427,7 +440,7 @@ $('#fAdd').addEventListener('submit', e => {
       const real = skills().find(s => key(s.title) === key(title));
       if (real) { if (pos[id]) pos[real.id] = pos[id]; pop(real.id); }
       toast(role === 'teach' ? '🎓 Thanks for offering!' : '🙋 Wish added');
-    });
+    }));
   });
 });
 
