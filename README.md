@@ -1,8 +1,8 @@
 # girls learn from girls
 
-A tiny self-organised skill-sharing board for the SFB women's retreat. Everyone can add a skill, and with one tap say *I want to learn this* or *I can teach this*. Bubbles grow with demand. A skill with at least 1 teacher and 3 learners hops, ready for a session. Then a third option appears on it, *I will organise the session*, and everyone who signed up gets one email saying the skill is ready (see [Emails](#emails)).
+A safe space where women, trans, inter and non-binary scientists learn and grow together: a tiny self-organised skill-sharing board, first made for the SFB women's retreat. Everyone can add a skill, and with one tap say *I want to learn this* or *I can teach this*. Bubbles grow with demand. A skill with at least 1 teacher and 3 learners hops, ready for a session. Then a third option appears on it, *I will organise the session*, and everyone who wants to hear about it gets an email (see [Emails](#emails)). Organisers plan the session, publish it, and after it has happened the skill turns grey until someone reactivates it.
 
-No accounts and no server to run: the page is a **Google Apps Script web app**, and the data lives in a **Google Sheet** in the organiser's Drive.
+No passwords and no server to run: the page is a **Google Apps Script web app**, and the data lives in a **Google Sheet** in the organiser's Drive.
 
 ## Identity
 
@@ -32,9 +32,24 @@ The `sessions` tab holds one row per skill being organised: the ticked steps, th
 
 ## Emails
 
-When a skill first becomes ripe, the script sends one email from your Gmail account: to you, with everyone in the `people` tab who wants it in Bcc (the `ready` and `mine` columns; `TRUE`/`FALSE`, blank = the defaults for people who joined before the choice existed), so nobody sees the others' addresses. It goes out once per skill, even if someone leaves and the skill ripens again. The `notified` tab records which skills have had theirs; delete a row there to send it again on the next tap. Whoever signs up to organise a skill gets one email, to the address they signed up with, listing its teachers and learners with their email addresses. Anyone who signs up to teach or learn it later is emailed to its organisers. That is how organisers get addresses for scheduling: the page itself never shows them, because a name is all it takes to sign in. If Google's daily limit leaves no room for the contacts email, the person does not become organiser and sees why; a failed sign-up notice is only logged. Publishing a session sends the invitation the same way as the ripe email, every time it is published or changed. If Google's daily limit is too low to reach everyone, nothing is published and the organiser sees why.
+All emails go out from the Google account that deployed the script (*Execute as: Me*), so replies come to you. The sender name shows as *girls learn from girls*.
 
-Gmail limits how many recipients a script may email per day: 100 on a personal account, 1500 on Google Workspace (Google's quotas page; check yours). Each ripe email and each invitation counts once per person signed up; a contacts email or sign-up notice counts once per organiser. If the quota is too small, the email is skipped, the tap still counts, and the next tap on that skill tries again. Skipped sends are logged under **Executions** in the Apps Script editor.
+| Email | Goes to | When |
+|---|---|---|
+| Skill is ready | everyone who ticked *a skill is ready for a session*, in Bcc | the first time a skill ripens (once per skill; the `notified` tab records it, delete its row to send again) |
+| Invitation / Changed | everyone who ticked *a session is published*, in Bcc | each time organisers publish or change a session |
+| Contacts | the new organiser | on signing up to organise: every teacher and learner with their email address, for scheduling |
+| New sign-up | the skill's organisers | when someone signs up to teach or learn a skill that has organisers |
+
+People who ticked *only for skills I teach, learn or organise* get the first two only for those skills. The choices are the `ready`, `published` and `mine` columns of the `people` tab (`TRUE`/`FALSE`; blank means the defaults, for people who joined before the choice existed). Bcc emails are addressed to you, so recipients see your address in *To:* but not each other's. The page never shows email addresses, because without passwords anything on the page is readable by anyone; organisers get them by email instead.
+
+Gmail limits how many recipients a script may email per day: 100 on a personal account, 1500 on Google Workspace (Google's quotas page; check yours). A Bcc email counts once per recipient. When the limit is reached:
+- *Skill is ready* is skipped; the tap still counts, and the next tap on that skill tries again.
+- *Invitation*: nothing is published, and the organiser sees why.
+- *Contacts*: the person does not become organiser, and sees why.
+- *New sign-up*: the sign-up still counts; the notice is lost.
+
+Skipped sends are logged under **Executions** in the Apps Script editor.
 
 ## Looking after the data
 
@@ -47,4 +62,4 @@ node --test test/*.test.js      # server logic against an in-memory sheet
 node test/preview.js --demo     # writes preview.html: the real page + real Code.gs, fake sheet
 ```
 
-Open `preview.html` in a browser to try the design without deploying. Nothing is saved, and a reload resets it.
+Open `preview.html` in a browser to try the design without deploying; sign in as e.g. `bea@example.org`, who organises. Nothing is saved, and a reload resets it.

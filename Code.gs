@@ -311,8 +311,8 @@ function signUp_(who, skillId, role) {
 
 // ---------- organisers' contacts ----------
 // Organisers schedule the session with the teachers and learners, so they get their email addresses,
-// by email to the address the organiser signed up with. The page never shows them: names are
-// all it takes to sign in, so anything on the page is readable by anyone.
+// by email to the address the organiser signed up with. The page never shows them: there are
+// no passwords, so anything on the page is readable by anyone.
 
 /** Email a new organiser everyone signed up to teach or learn, with their addresses. Throws if it cannot go out. */
 function sendContacts_(who, skillId) {
