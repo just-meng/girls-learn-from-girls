@@ -3,7 +3,9 @@
  *
  * Data lives in the Google Sheet this script is attached to, in three tabs
  * (created automatically on first use):
- *   people : name | email | joined          (name is the unique key)
+ *   people : name | email | joined | ready | published | mine   (name and email are both unique; people
+ *            sign in with their email, the page shows the name. ready/published/mine = which emails
+ *            they want, see wants_; blank = the defaults, for people who joined before the choice existed)
  *   skills : id | title | description | categoryId | addedBy | added
  *   links  : skillId | name | role | added  (role = "teach", "learn" or "organize")
  *   categories : id | name | addedBy | added  (order = colour order on the page; max 8)
@@ -23,7 +25,7 @@
  */
 
 const SHEETS = {
-  people: ['name', 'email', 'joined'],
+  people: ['name', 'email', 'joined', 'ready', 'published', 'mine'],
   skills: ['id', 'title', 'description', 'categoryId', 'addedBy', 'added'],
   links: ['skillId', 'name', 'role', 'added'],
   categories: ['id', 'name', 'addedBy', 'added'],
@@ -79,23 +81,44 @@ function getState() {
   return state;
 }
 
-/** Is this name already taken? Returns the stored spelling if so. */
-function checkName(name) {
+/** Sign in: the name that goes with this email, if it has joined. */
+function signIn(email) {
+  const p = byEmail_(email);
+  return { exists: !!p, name: p ? String(p.name) : '' };
+}
+
+/** Someone's email choices (true/false each), for the page to show and change. */
+function prefs(name) {
   const p = findPerson_(name);
-  return { exists: !!p, name: p ? String(p.name) : clean_(name) };
+  if (!p) throw new Error('Please tell us who you are first.');
+  return { ready: wants_(p, 'ready'), published: wants_(p, 'published'), mine: wants_(p, 'mine') };
 }
 
 // ---------- writes (all serialised with a lock) ----------
 
-/** First visit: claim a unique name and leave an email. */
-function join(name, email) {
+/**
+ * First visit: an email to sign in with, a unique name to show, and which emails to get. Left out,
+ * the choices are the page's defaults: ready and published on, not only for one's own skills.
+ */
+function join(name, email, ready, published, mine) {
   return locked_(() => {
     name = clean_(name);
     email = clean_(email).toLowerCase();
     if (name.length < 2 || name.length > 40) throw new Error('Name: 2–40 characters, please.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That email looks incomplete.');
+    if (byEmail_(email)) throw new Error('That email has already joined. Sign in with it instead.');
     if (findPerson_(name)) throw new Error('"' + name + '" is taken — add an initial or surname.');
-    sheet_('people').appendRow([safe_(name), safe_(email), new Date()]);
+    sheet_('people').appendRow([safe_(name), safe_(email), new Date(), ready !== false, published !== false, mine === true]);
+  });
+}
+
+/** Change which emails someone gets. */
+function setPrefs(name, ready, published, mine) {
+  return locked_(() => {
+    const p = findPerson_(name);
+    if (!p) throw new Error('Please tell us who you are first.');
+    const col = SHEETS.people.indexOf('ready') + 1;
+    sheet_('people').getRange(p._row, col, 1, 3).setValues([[!!ready, !!published, !!mine]]);
   });
 }
 
@@ -203,7 +226,7 @@ function publish(name, skillId, when, host, zoom) {
     if (!/^https:\/\/\S+$/.test(zoom)) throw new Error('The Zoom link should start with https://');
     const skill = rows_('skills').find(k => String(k.id) === String(skillId));
     const day = Utilities.formatDate(t, Session.getScriptTimeZone(), 'EEEE d MMMM yyyy, HH:mm z');
-    mailAll_((s.published ? 'Changed: ' : 'Invitation: ') + '"' + skill.title + '" on ' + day,
+    mailAll_(subscribers_('published', skillId), (s.published ? 'Changed: ' : 'Invitation: ') + '"' + skill.title + '" on ' + day,
       (s.published ? 'The session has changed. ' : '') + 'You are invited to "' + skill.title + '".\n\n'
         + 'When: ' + day + '\nHosted by: ' + host + '\nJoin on Zoom: ' + zoom + '\n\n'
         + 'Who teaches and who signed up: ' + ScriptApp.getService().getUrl() + '\n');
@@ -341,7 +364,7 @@ function notifyRipe_(skillId) {
   const teachers = rows_('links').filter(l => String(l.skillId) === String(skillId) && l.role === 'teach').map(l => String(l.name));
   const learners = rows_('links').filter(l => String(l.skillId) === String(skillId) && l.role === 'learn').length;
   try {
-    mailAll_('"' + skill.title + '" is ready for a session',
+    mailAll_(subscribers_('ready', skillId), '"' + skill.title + '" is ready for a session',
       '"' + skill.title + '" has ' + teachers.join(', ') + ' to teach and ' + learners + ' people who want to learn.\n\n'
         + 'Want to join, or to organise the session? Open the page and tap the skill:\n' + ScriptApp.getService().getUrl() + '\n');
     sheet_('notified').appendRow([String(skillId), new Date()]);
@@ -356,9 +379,27 @@ function mailTo_(emails, subject, body) {
   MailApp.sendEmail({ to: emails.join(','), name: 'girls learn from girls', subject, body });
 }
 
-/** One email to everyone who signed up, in Bcc so nobody sees the others' addresses. Throws if it cannot go out. */
-function mailAll_(subject, body) {
-  const emails = rows_('people').map(p => String(p.email)).filter(Boolean);
+/**
+ * The addresses of everyone who wants this kind of email ('ready' or 'published') about this skill:
+ * all of it, or only for skills they teach, learn or organise ('mine').
+ */
+function subscribers_(kind, skillId) {
+  const involved = rows_('links').filter(l => String(l.skillId) === String(skillId)).map(l => key_(l.name));
+  return rows_('people')
+    .filter(p => wants_(p, kind) && (!wants_(p, 'mine') || involved.indexOf(key_(p.name)) >= 0))
+    .map(p => String(p.email)).filter(Boolean);
+}
+
+/** A people row's email choice; blank (joined before the choice existed) means the default. */
+function wants_(p, kind) {
+  const v = p[kind];
+  if (v === '' || v === undefined) return kind !== 'mine';
+  return v === true || v === 'TRUE';
+}
+
+/** One email to these people, in Bcc so nobody sees the others' addresses. Nobody: nothing sent. Throws if it cannot go out. */
+function mailAll_(emails, subject, body) {
+  if (!emails.length) return;
   if (MailApp.getRemainingDailyQuota() < emails.length + 1) {
     throw new Error("Google's daily email limit is nearly used up, so not everyone could be emailed. Try again tomorrow.");
   }
@@ -400,8 +441,14 @@ function sheet_(name) {
 
 /** Sheet rows as objects keyed by header; _row = 1-based sheet row number. */
 function rows_(name) {
-  const values = sheet_(name).getDataRange().getValues();
+  const sh = sheet_(name);
+  const values = sh.getDataRange().getValues();
   const head = values.shift();
+  // a tab made by an older version lacks newer columns: add their headers (cells below stay blank)
+  if (head.length < SHEETS[name].length) {
+    sh.getRange(1, 1, 1, SHEETS[name].length).setValues([SHEETS[name]]);
+    head.splice(0, head.length, ...SHEETS[name]);
+  }
   return values
     .map((r, i) => Object.assign(Object.fromEntries(head.map((h, j) => [h, r[j]])), { _row: i + 2 }))
     .filter(o => head.some(h => o[h] !== ''));
@@ -418,6 +465,8 @@ function categories_() {
 function findPerson_(name) {
   return rows_('people').find(p => key_(p.name) === key_(name));
 }
+
+const byEmail_ = email => rows_('people').find(p => key_(p.email) === key_(email));
 
 function person_(name) {
   const p = findPerson_(name);

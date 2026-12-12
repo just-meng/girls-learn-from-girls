@@ -16,6 +16,9 @@ function makeGas() {
         return { getValues: () => rows.map(r => Array.from({ length: w }, (_, i) => r[i] ?? '')) };
       },
       deleteRow(n) { rows.splice(n - 1, 1); },
+      getRange(r, c, nr, nc) {
+        return { setValues(v) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) (rows[r - 1 + i] ||= [])[c - 1 + j] = v[i][j]; } };
+      },
       setFrozenRows() {},
     };
   };

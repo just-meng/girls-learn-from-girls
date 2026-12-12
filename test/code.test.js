@@ -50,6 +50,7 @@ const CASES = [
     expect: { people: ['Anna'], skills: [], links: [] } },
   { name: 'same name differently cased is taken', steps: [anna, ['join', '  anna ', 'other@x.org']], error: /taken/ },
   { name: 'bad email refused', steps: [['join', 'Anna', 'anna@']], error: /email/ },
+  { name: 'an email joins only once (any case)', steps: [anna, ['join', 'Anni', ' ANNA@x.org']], error: /already joined/ },
   { name: 'unknown person cannot act', steps: [['addSkill', 'Ghost', 'Python', '', 'learn', 'c2']], error: /who you are/ },
 
   // skills: one per title; links are idempotent
@@ -121,6 +122,24 @@ const CASES = [
     expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'] } },
   { name: 'a skill that is not ripe cannot be organised', steps: [...ripeR.slice(0, -1), ['toggle', 'Eli', '00000001', 'organize']],
     error: /ready for a session/ },
+  // email choices: the ready email and the invitation reach only those who want them
+  { name: 'emails follow each person\'s choices: off, on, or only for their own skills',
+    steps: [...people, ['join', 'Fatma', 'fatma@x.org', true, true, true],        // Fatma: only her own skills (she is in none)
+      ['setPrefs', 'Eli', false, true, false], ['setPrefs', 'Dana', true, true, true], ['setPrefs', 'Bea', true, false, false],
+      ...ripeR.slice(people.length), ['toggle', 'Eli', '00000001', 'organize'],
+      ...['date', 'format', 'zoom'].map(i => ['check', 'Eli', '00000001', i, true]), ['publish', 'Eli', '00000001', '2099-01-02T10:00:00.000Z', 'Eli', 'https://zoom.us/j/1']],
+    expect: { people: [...people.map(p => p[1]), 'Fatma'], skills: [R], links: [...rLinks, 'R:Eli:organize'],
+      mails: ['"R" is ready for a session -> organiser@x.org | anna@x.org,bea@x.org,chiara@x.org,dana@x.org',   // not Eli (off), not Fatma (not hers)
+        'Contacts for "R" -> eli@x.org',
+        'Invitation: "R" on 2099-01-02T10:00 -> organiser@x.org | anna@x.org,chiara@x.org,dana@x.org,eli@x.org'] } },   // not Bea (off)
+  { name: 'people from before the email choice get both emails, and can change it',
+    steps: [['sheetInit', 'people', [['name', 'email', 'joined'], ['Eli', 'eli@x.org', '2026-01-01']]], ...people.slice(0, 4),
+      ...ripeR.slice(people.length), ['setPrefs', 'Eli', false, false, false], ['toggle', 'Anna', '00000001', 'organize'],
+      ...['date', 'format', 'zoom'].map(i => ['check', 'Anna', '00000001', i, true]), ['publish', 'Anna', '00000001', '2099-01-02T10:00:00.000Z', 'Anna', 'https://zoom.us/j/1']],
+    expect: { people: ['Eli', 'Anna', 'Bea', 'Chiara', 'Dana'], skills: [R], links: [...rLinks, 'R:Anna:organize'],
+      mails: ['"R" is ready for a session -> organiser@x.org | eli@x.org,anna@x.org,bea@x.org,chiara@x.org,dana@x.org',
+        'Contacts for "R" -> anna@x.org', 'Invitation: "R" on 2099-01-02T10:00 -> organiser@x.org | anna@x.org,bea@x.org,chiara@x.org,dana@x.org'] } },
+
   // organisers get the teachers' and learners' addresses by email, and later sign-ups as they come
   { name: 'a new organiser is emailed everyone signed up, with addresses', steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize']],
     expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'],
@@ -195,6 +214,7 @@ for (const c of CASES) {
     const steps = c.steps.slice();
     const last = c.error ? steps.pop() : null;
     for (const [fn, ...args] of steps) {
+      if (fn === 'sheetInit') { gas.SpreadsheetApp.getActiveSpreadsheet().insertSheet(args[0]).rows.push(...args[1]); continue; }   // a tab from an older version
       if (fn === 'sheetEdit' || fn === 'sheetDelete') {        // the organiser editing the sheet by hand
         const [tab, id, col, value] = args, rows = gas.book[tab].rows;
         const i = rows.findIndex(r => r[0] === id);
@@ -215,6 +235,14 @@ for (const c of CASES) {
     }
   });
 }
+
+test('sign in by email, any case and spacing', () => {
+  const { ctx } = server();
+  ctx.join('Anna', 'anna@x.org');
+  for (const [email, want] of [[' ANNA@x.org', { exists: true, name: 'Anna' }], ['bea@x.org', { exists: false, name: '' }]]) {
+    assert.deepStrictEqual({ ...ctx.signIn(email) }, want);
+  }
+});
 
 test('emails never reach the page', () => {
   const { ctx, gas } = server();

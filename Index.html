@@ -141,6 +141,11 @@ textarea{min-height:80px;resize:vertical}
 .catpick input:checked+span::before{background:var(--on-c)}
 .catpick input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
 .err{color:var(--err);font-size:14px;font-weight:600}
+.field{display:grid;gap:6px;font-weight:600}
+.prefs{border:0;margin:0;padding:0;display:grid;gap:8px}
+.prefs legend{font-weight:600;padding:0;margin-bottom:6px}
+.prefs label{display:flex;gap:10px;align-items:center}
+.prefs input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--ink)}
 .small{font-size:13px;color:var(--mut)}
 
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:9;max-width:calc(100vw - 120px)}
@@ -189,26 +194,27 @@ textarea{min-height:80px;resize:vertical}
 <!-- identity -->
 <dialog id="dWho"><div class="dlg">
   <button type="button" class="x" data-close aria-label="Close">×</button>
-  <form id="fName" class="dlg" style="padding:0">
-    <h2>Who are you?</h2>
-    <p class="small">This space is for women, trans, inter and non-binary people. If that's you, welcome.</p>
-    <input id="whoName" name="name" required maxlength="40" placeholder="Your name" aria-label="Your name" autocomplete="given-name">
-    <p class="err" id="nameErr" hidden></p>
+  <form id="fSignIn" class="dlg" style="padding:0">
+    <h2>Sign in</h2>
+    <p class="small">For women, trans, inter and non-binary people. Welcome!</p>
+    <input id="whoEmail" name="email" type="email" required placeholder="Your email" aria-label="Your email" autocomplete="email">
+    <p class="err" id="signErr" hidden></p>
     <button class="btn">Continue</button>
   </form>
-  <div id="back" class="dlg" style="padding:0" hidden>
-    <h2>Welcome back, <span id="backName"></span>?</h2>
-    <div class="two">
-      <button type="button" class="btn" id="yesMe">Yes, that's me</button>
-      <button type="button" class="btn ghost" id="notMe">No, I'm new</button>
-    </div>
-  </div>
-  <form id="fEmail" class="dlg" style="padding:0" hidden>
-    <h2>Hi <span id="newName"></span>!</h2>
-    <input id="whoEmail" name="email" type="email" required placeholder="Your email" aria-label="Your email" autocomplete="email">
-    <p class="small">Your email is never shown on the page. We email you when a skill is ready for a session, and the organisers of a session you join get it to schedule with you. Next time, your name is enough.</p>
-    <p class="err" id="emailErr" hidden></p>
+  <form id="fJoin" class="dlg" style="padding:0" hidden>
+    <h2>Welcome! You're new here.</h2>
+    <label class="field">Your name, as others see it<input id="whoName" name="name" required maxlength="40" autocomplete="given-name"></label>
+    <fieldset class="prefs" data-prefs></fieldset>
+    <p class="small">Your email is never shown on the page. Organisers of sessions you join get it, to schedule with you.</p>
+    <p class="err" id="joinErr" hidden></p>
     <button class="btn">Join</button>
+  </form>
+  <form id="fPrefs" class="dlg" style="padding:0" hidden>
+    <h2>Hi <span id="prefName"></span>!</h2>
+    <fieldset class="prefs" data-prefs></fieldset>
+    <p class="err" id="prefErr" hidden></p>
+    <button class="btn">Save</button>
+    <button type="button" class="lnk" id="signOut">Not you? Sign out</button>
   </form>
 </div></dialog>
 
@@ -396,8 +402,8 @@ function pop(id) {
 // ---------- render ----------
 function render() {
   // signing in is how organisers get their checklist; otherwise people are asked on their first action
-  $('#meBtn').textContent = me ? '👤 ' + me : '👤 Who are you?';
-  $('#meBtn').title = me ? 'Not you? Switch name' : 'Sign in';
+  $('#meBtn').textContent = me ? '👤 ' + me : '👤 Sign in';
+  $('#meBtn').title = me ? 'Your emails, or sign out' : 'Sign in';
   if (!S) return;
   renderLegend();
   renderField();
@@ -614,45 +620,57 @@ $('#fAdd').addEventListener('submit', e => {
 });
 
 // ---------- identity dialog ----------
+// Sign in with an email; the page shows the name. Email choices match wants_ in Code.gs.
+const PREFS = [['ready', 'a skill is ready for a session', true], ['published', 'a session is published', true],
+  ['mine', 'only for skills I teach, learn or organise', false]];
+document.querySelectorAll('[data-prefs]').forEach(f => f.innerHTML = '<legend>Email me when</legend>'
+  + PREFS.map(([k, label, on]) => `<label><input type="checkbox" data-pref="${k}" ${on ? 'checked' : ''}>${label}</label>`).join(''));
+const readPrefs = form => PREFS.map(([k]) => form.querySelector(`[data-pref="${k}"]`).checked);
 function whoStep(step) {
-  $('#fName').hidden = step !== 'name'; $('#back').hidden = step !== 'back'; $('#fEmail').hidden = step !== 'email';
-  const f = { name: $('#whoName'), email: $('#whoEmail'), back: $('#yesMe') }[step]; f && f.focus();
+  ['fSignIn', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).hidden = id !== step);
+  $('#' + step).querySelectorAll('.err').forEach(e => e.hidden = true);
+  const f = { fSignIn: '#whoEmail', fJoin: '#whoName', fPrefs: '#fPrefs button' }[step]; $(f).focus();
 }
-function openWho(err) {
-  $('#fName').reset(); $('#fEmail').reset();
-  $('#nameErr').hidden = !err; $('#nameErr').textContent = err || ''; $('#emailErr').hidden = true;
+const fail = (id, err) => { $(id).textContent = msg(err); $(id).hidden = false; };
+function openWho() {
+  ['fSignIn', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).reset());
   if (!$('#dWho').open) $('#dWho').showModal();
-  whoStep('name');
+  if (!me) { whoStep('fSignIn'); return; }
+  $('#prefName').textContent = me; whoStep('fPrefs');
+  api('prefs', me).then(p => PREFS.forEach(([k]) => $(`#fPrefs [data-pref="${k}"]`).checked = p[k])).catch(err => fail('#prefErr', err));
 }
-let candidate = '';
-$('#fName').addEventListener('submit', e => {
+let candidate = '';   // the email being signed in with
+$('#fSignIn').addEventListener('submit', e => {
   e.preventDefault();
   const btn = e.target.querySelector('button'); btn.disabled = true;
-  api('checkName', $('#whoName').value).then(r => {
-    btn.disabled = false; candidate = r.name;
-    if (r.exists) { $('#backName').textContent = r.name; whoStep('back'); }
-    else { $('#newName').textContent = r.name; whoStep('email'); }
-  }).catch(err => { btn.disabled = false; $('#nameErr').textContent = msg(err); $('#nameErr').hidden = false; });
+  candidate = $('#whoEmail').value;
+  api('signIn', candidate).then(r => {
+    btn.disabled = false;
+    if (r.exists) { identified(r.name); toast('👋 Welcome back, ' + r.name); } else whoStep('fJoin');
+  }).catch(err => { btn.disabled = false; fail('#signErr', err); });
 });
 function identified(name) {
   const fn = pending; pending = null;   // grab before close(), whose handler clears it
   remember(name); $('#dWho').close(); render();
   fn && fn();
 }
-$('#yesMe').addEventListener('click', () => identified(candidate));
-$('#notMe').addEventListener('click', () => {
-  openWho(`"${candidate}" is taken. Add an initial or surname, e.g. "${candidate} M."`);
-});
-$('#fEmail').addEventListener('submit', e => {
+$('#fJoin').addEventListener('submit', e => {
   e.preventDefault();
   const btn = e.target.querySelector('button'); btn.disabled = true;
-  api('join', candidate, $('#whoEmail').value).then(j => {
-    btn.disabled = false; S = JSON.parse(j); identified(candidate);
-  }).catch(err => {
-    btn.disabled = false;
-    const m = msg(err);
-    if (/taken/.test(m)) openWho(m); else { $('#emailErr').textContent = m; $('#emailErr').hidden = false; }
-  });
+  const name = $('#whoName').value.trim();
+  api('join', name, candidate, ...readPrefs($('#fJoin'))).then(j => {
+    btn.disabled = false; S = JSON.parse(j); identified(name);
+  }).catch(err => { btn.disabled = false; fail('#joinErr', err); });
+});
+$('#fPrefs').addEventListener('submit', e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button'); btn.disabled = true;
+  api('setPrefs', me, ...readPrefs($('#fPrefs'))).then(() => { btn.disabled = false; $('#dWho').close(); toast('✓ Saved'); })
+    .catch(err => { btn.disabled = false; fail('#prefErr', err); });
+});
+$('#signOut').addEventListener('click', () => {
+  me = ''; try { localStorage.removeItem('skillx.name'); } catch (e) {}
+  render(); whoStep('fSignIn');
 });
 $('#dWho').addEventListener('close', () => { pending = null; });
 

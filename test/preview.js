@@ -54,7 +54,7 @@ window.google = { script: { get run() {
 } } };`;
 
 // One quiet line so viewers know the data is made up.
-const noteHtml = `<p class="proto">Example data · resets on reload</p>`;
+const noteHtml = `<p class="proto">Example data · resets on reload${demo ? ' · sign in as e.g. bea@example.org (organiser)' : ''}</p>`;
 const noteCss = `<style>.proto{max-width:1100px;margin:10px auto 0;text-align:center;font-size:13px;color:var(--mut)}</style>`;
 
 const mock = `<script>${read('test/gas-mock.js')}</script>
