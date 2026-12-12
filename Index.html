@@ -127,6 +127,7 @@ textarea{min-height:80px;resize:vertical}
 .btn.learn{background:transparent;color:var(--ink);border:2px dashed var(--ink)}
 .btn.teach{background:var(--ink);color:var(--bg)}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--hair)}
+.again{display:grid;gap:8px}
 .btn:disabled{opacity:.5}
 .matches{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
 .chip{border-radius:999px;padding:4px 12px;font-weight:600;font-size:14px;border:2px solid var(--c);background:var(--c);color:var(--on-c)}
@@ -480,8 +481,8 @@ const names = (label, list) => `<p class="small"><b>${label}:</b> ${list.length 
 function pastView(s) {
   return `<p class="when">Held on ${esc(when(s.session.when))}</p>
     ${names('Taught by', s.teach)}${names('Organised by', s.organize)}${names('Wanted to learn', s.learn)}
-    <button class="btn ghost" id="reactivateBtn">↻ Reactivate</button>
-    <p class="small">Reactivating starts a new round: the learners, teachers and organisers above are cleared, and everyone signs up afresh.</p>`;
+    <p class="small"><b>Reactivate</b> to start a new round. The learners, teachers and organisers above are cleared and everyone signs up afresh, starting with you:</p>
+    <div class="again"><button class="btn ghost" data-reactivate="learn">🙋 I want to learn</button><button class="btn ghost" data-reactivate="teach">🎓 I can teach</button></div>`;
 }
 // Earlier rounds of a reactivated skill, one line each, newest first.
 function history(s) {
@@ -544,10 +545,16 @@ function toggleRole(id, role) {
     if (claiming) celebrate(CHEERS[Math.floor(Math.random() * CHEERS.length)]);
     write('toggle', [me, id, role], () => {
       const i = S.links.findIndex(l => l.skillId === id && l.role === role && key(l.name) === key(me));
-      if (i >= 0) S.links.splice(i, 1); else S.links.push({ skillId: id, name: me, role });
+      if (i >= 0) S.links.splice(i, 1); else signUp(id, role);
     });
     pop(id);
   });
+}
+// signUp_ in Code.gs: teach and learn exclude each other; organise goes with either.
+function signUp(id, role) {
+  const other = { teach: 'learn', learn: 'teach' }[role];
+  S.links = S.links.filter(l => !(l.skillId === id && key(l.name) === key(me) && l.role === other));
+  if (!S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me))) S.links.push({ skillId: id, name: me, role });
 }
 
 // ---------- add dialog ----------
@@ -595,7 +602,7 @@ $('#fAdd').addEventListener('submit', e => {
     const catId = () => isNew ? (S.categories.find(c => key(c.name) === key(newName)) || {}).id : picked ? picked.value : '';
     made.then(ok => ok && write('addSkill', [me, title, desc, role, catId()], () => {
       if (!existing) S.skills.push({ id, title, description: desc, categoryId: catId(), addedBy: me });
-      if (!S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me))) S.links.push({ skillId: id, name: me, role });
+      signUp(id, role);
     }).then(ok => {
       if (!ok) return;
       const real = skills().find(s => key(s.title) === key(title));
@@ -660,10 +667,11 @@ document.addEventListener('click', e => {
   if (t.closest('#rmBtn')) { const id = openId; $('#dSkill').close(); write('removeSkill', [me, id], () => { S.skills = S.skills.filter(s => s.id !== id); S.links = S.links.filter(l => l.skillId !== id); }); return; }
   if (t.closest('#meBtn')) { openWho(); return; }
   if (t.closest('#publishBtn')) { publishSession(); return; }
-  if (t.closest('#reactivateBtn')) { const id = openId; ensureMe(() => write('reactivate', [me, id], () => {
+  const again = t.closest('[data-reactivate]');
+  if (again) { const id = openId, role = again.dataset.reactivate; ensureMe(() => write('reactivate', [me, id, role], () => {
     const s = skills().find(x => x.id === id);
     S.history = [...(S.history || []), { skillId: id, when: s.session.when, taught: s.teach, organised: s.organize, learned: s.learn }];
-    S.sessions = S.sessions.filter(x => x.skillId !== id); S.links = S.links.filter(l => l.skillId !== id); })); return; }
+    S.sessions = S.sessions.filter(x => x.skillId !== id); S.links = S.links.filter(l => l.skillId !== id); signUp(id, role); })); return; }
 });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => S && renderField(), 150); });
 

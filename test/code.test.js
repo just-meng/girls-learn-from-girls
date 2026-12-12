@@ -83,8 +83,17 @@ const CASES = [
 
   // toggle: tap on, tap off
   { name: 'toggle twice removes the link',
-    steps: [anna, ['addSkill', 'Anna', 'R', '', 'teach', 'c2'], ['toggle', 'Anna', '00000001', 'learn'], ['toggle', 'Anna', '00000001', 'learn']],
-    expect: { people: ['Anna'], skills: ['R (Coding)'], links: ['R:Anna:teach'] } },
+    steps: [anna, bea, ['addSkill', 'Anna', 'R', '', 'teach', 'c2'], ['toggle', 'Bea', '00000001', 'learn'], ['toggle', 'Bea', '00000001', 'learn']],
+    expect: { people: ['Anna', 'Bea'], skills: ['R (Coding)'], links: ['R:Anna:teach'] } },
+
+  // nobody both teaches and learns a skill: one replaces the other; organising goes with either
+  { name: 'switching between learn and teach, by tap or by adding the title again',
+    steps: [anna, bea, ['addSkill', 'Anna', 'R', '', 'teach', 'c2'], ['toggle', 'Bea', '00000001', 'learn'],
+      ['toggle', 'Bea', '00000001', 'teach'], ['addSkill', 'Anna', 'r', '', 'learn', 'c2']],
+    expect: { people: ['Anna', 'Bea'], skills: ['R (Coding)'], links: ['R:Bea:teach', 'R:Anna:learn'] } },
+  { name: 'an organiser keeps teaching or learning',
+    steps: [...ripeR, ['toggle', 'Bea', '00000001', 'organize'], ['toggle', 'Anna', '00000001', 'organize']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Bea:organize', 'R:Anna:organize'] } },
 
   // remove: only the creator, only while nobody else joined
   { name: 'creator removes her lonely skill',
@@ -140,15 +149,17 @@ const CASES = [
       { name: 'publishing needs an https link', steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', 'zoom.us/j/1']],
         error: /https/ },
       { name: 'a session that has not happened yet cannot be reactivated',
-        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], ['reactivate', 'Bea', '00000001']], error: /past session/ },
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], ['reactivate', 'Bea', '00000001', 'learn']], error: /past session/ },
+      { name: 'reactivating needs a choice of learn or teach',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['reactivate', 'Bea', '00000001', 'organize']], error: /learn or can teach/ },
       { name: 'a past session is inactive: nobody can join it',
         steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['toggle', 'Eli', '00000001', 'teach']], error: /over/ },
       { name: 'a past session is inactive: adding its title does not join it',
         steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['addSkill', 'Eli', 'r', '', 'learn', 'c2']], error: /over/ },
       { name: 'reactivating clears the session and everyone; ripening again emails again',
-        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['reactivate', 'Bea', '00000001'],
-          ['toggle', 'Anna', '00000001', 'teach'], ...['Bea', 'Chiara', 'Dana'].map(n => ['toggle', n, '00000001', 'learn'])],
-        expect: { ...base, links: rLinks, sessions: [], mails: [ripeMail, `Invitation: "R" on 2099-01-02T10:00 -> ${everyone}`, ripeMail],
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['reactivate', 'Bea', '00000001', 'learn'],
+          ['toggle', 'Anna', '00000001', 'teach'], ...['Chiara', 'Dana'].map(n => ['toggle', n, '00000001', 'learn'])],
+        expect: { ...base, links: ['R:Bea:learn', 'R:Anna:teach', 'R:Chiara:learn', 'R:Dana:learn'], sessions: [], mails: [ripeMail, `Invitation: "R" on 2099-01-02T10:00 -> ${everyone}`, ripeMail],
           history: ['R:2000-01-01T10:00:00.000Z taught Anna organised Eli learned Bea,Chiara,Dana'] } },
     ];
   })(),

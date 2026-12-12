@@ -114,9 +114,7 @@ function addSkill(name, title, description, role, categoryId) {
       skill = { id: Utilities.getUuid().slice(0, 8) };
       sheet_('skills').appendRow([skill.id, safe_(title), safe_(description), String(categoryId), safe_(who), new Date()]);
     }
-    const has = rows_('links').some(l =>
-      String(l.skillId) === String(skill.id) && key_(l.name) === key_(who) && l.role === role);
-    if (!has) sheet_('links').appendRow([String(skill.id), safe_(who), role, new Date()]);
+    signUp_(who, skill.id, role);
     notifyRipe_(skill.id);
   });
 }
@@ -150,7 +148,7 @@ function toggle(name, skillId, role) {
     if (link) sheet_('links').deleteRow(link._row);
     else {
       if (role === 'organize' && !ripe_(skillId)) throw new Error('Only a skill that is ready for a session can be organised.');
-      sheet_('links').appendRow([String(skillId), safe_(who), role, new Date()]);
+      signUp_(who, skillId, role);
     }
     notifyRipe_(skillId);
   });
@@ -215,11 +213,13 @@ function publish(name, skillId, when, host, zoom) {
  * After a session has happened the skill is inactive, a record of who took part. Reactivating it
  * starts a new round from scratch: the session, every learner, teacher and organiser, and the
  * ripe email's mark are cleared, so people sign up afresh and the next ripening is announced.
- * The held session is kept as a line in the history tab.
+ * The held session is kept as a line in the history tab. Reactivating means signing up to learn or to
+ * teach, so a new round never starts empty.
  */
-function reactivate(name, skillId) {
+function reactivate(name, skillId, role) {
   return locked_(() => {
-    person_(name);
+    const who = person_(name);
+    if (role !== 'teach' && role !== 'learn') throw new Error('Choose whether you want to learn or can teach.');
     if (!past_(skillId)) throw new Error('Only a past session can be reactivated.');
     const links = rows_('links').filter(l => String(l.skillId) === String(skillId));
     // one name per line: names may contain commas
@@ -230,6 +230,7 @@ function reactivate(name, skillId) {
       ...rows_('notified').filter(n => String(n.skillId) === String(skillId)).map(n => ['notified', n])];
     // delete bottom-up within each tab so row numbers stay valid
     rows.sort((a, b) => b[1]._row - a[1]._row).forEach(([tab, r]) => sheet_(tab).deleteRow(r._row));
+    signUp_(who, skillId, role);   // whoever reactivates is the new round's first learner or teacher
   });
 }
 
@@ -267,6 +268,19 @@ function saveSession_(skillId, s) {
   if (old) sheet_('sessions').deleteRow(old._row);
   // ' keeps the ISO time as text: Sheets would otherwise turn it into a date in the sheet's own time zone
   sheet_('sessions').appendRow([String(skillId), s.checks.join(','), s.when ? "'" + s.when : '', safe_(s.zoom || ''), !!s.published, safe_(s.host || '')]);
+}
+
+/**
+ * Add the person to the skill in this role (once). Nobody both teaches and learns the same skill:
+ * signing up for one drops the other. Organising goes with either.
+ */
+function signUp_(who, skillId, role) {
+  const mine = rows_('links').filter(l => String(l.skillId) === String(skillId) && key_(l.name) === key_(who));
+  if (mine.some(l => l.role === role)) return;
+  const other = { teach: 'learn', learn: 'teach' }[role];
+  const drop = mine.find(l => l.role === other);
+  if (drop) sheet_('links').deleteRow(drop._row);
+  sheet_('links').appendRow([String(skillId), safe_(who), role, new Date()]);
 }
 
 // ---------- ripe ----------
