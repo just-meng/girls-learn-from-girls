@@ -255,7 +255,7 @@ function reactivate(name, skillId, role) {
     const inRole = r => safe_(links.filter(l => l.role === r).map(l => String(l.name)).join('\n'));
     sheet_('history').appendRow([String(skillId), "'" + currentSession_(skillId).when, inRole('teach'), inRole('organize'), inRole('learn')]);
     const rows = [['sessions', sessionRow_(skillId)],
-      ...rows_('links').filter(l => String(l.skillId) === String(skillId)).map(l => ['links', l]),
+      ...links.map(l => ['links', l]),
       ...rows_('notified').filter(n => String(n.skillId) === String(skillId)).map(n => ['notified', n])];
     // delete bottom-up within each tab so row numbers stay valid
     rows.sort((a, b) => b[1]._row - a[1]._row).forEach(([tab, r]) => sheet_(tab).deleteRow(r._row));

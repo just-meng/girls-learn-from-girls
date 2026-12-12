@@ -127,7 +127,6 @@ textarea{min-height:80px;resize:vertical}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{min-height:48px;border-radius:12px;border:0;font-weight:650;padding:0 14px;background:var(--ink);color:var(--bg)}
 .btn.learn{background:transparent;color:var(--ink);border:2px dashed var(--ink)}
-.btn.teach{background:var(--ink);color:var(--bg)}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--hair)}
 .again{display:grid;gap:8px}
 .btn:disabled{opacity:.5}
@@ -272,7 +271,7 @@ function skills() {
   S.links.forEach(l => by[l.skillId] && by[l.skillId][l.role] && by[l.skillId][l.role].push(l.name));
   const now = Date.now();
   return Object.values(by).map(s => {
-    const session = S.sessions.find(x => x.skillId === s.id) || { checks: [], when: '', host: '', zoom: '', published: false };
+    const session = S.sessions.find(x => x.skillId === s.id) || noSession();
     const past = session.published && new Date(session.when).getTime() <= now;
     return {
       ...s, session, past,
@@ -451,6 +450,7 @@ const CHEERS = ['You are awesome!', 'Good choice ;-)', 'Look at you, making thin
 const STEP_LABELS = { date: 'Pick a date and time with the teachers and learners', format: 'Agree format and length with the teacher',
   zoom: 'Create the Zoom link' };
 const steps = () => S.checks.map(k => [k, STEP_LABELS[k] || k]);   // CHECKS in Code.gs, in its order
+const noSession = () => ({ checks: [], when: '', host: '', zoom: '', published: false });
 let draft = null;   // {id, when, zoom}: what the organiser has typed, kept across re-renders (polls)
 const when = iso => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const day = iso => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' });
@@ -533,7 +533,7 @@ $('#skillBody').addEventListener('input', e => {
 });
 function session(id) {   // the skill's session in S, created on first write
   let x = S.sessions.find(y => y.skillId === id);
-  if (!x) S.sessions.push(x = { skillId: id, checks: [], when: '', host: '', zoom: '', published: false });
+  if (!x) S.sessions.push(x = { skillId: id, ...noSession() });
   return x;
 }
 $('#skillBody').addEventListener('change', e => {
