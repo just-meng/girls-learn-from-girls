@@ -46,6 +46,8 @@ const CHECKS = ['date', 'format', 'zoom'];
 // freely; skills follow the id, so they keep their category.
 const DEFAULT_CATEGORIES = ['Methods & stats', 'Coding', 'Tools', 'Career', 'Communication'];
 const MAX_CATEGORIES = 8;
+// Which emails someone gets unless they choose otherwise (see wants_).
+const PREF_DEFAULTS = { ready: true, published: true, mine: false };
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -61,7 +63,8 @@ function getState() {
   const hit = cache.get('state');
   if (hit) return hit;
   const state = JSON.stringify({
-    ripe: RIPE,
+    // rules the page needs too, so they live in one place
+    ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIES, prefDefaults: PREF_DEFAULTS,
     categories: categories_(),
     people: rows_('people').map(p => String(p.name)),
     skills: rows_('skills').map(s => ({
@@ -98,7 +101,7 @@ function prefs(name) {
 
 /**
  * First visit: an email to sign in with, a unique name to show, and which emails to get. Left out,
- * the choices are the page's defaults: ready and published on, not only for one's own skills.
+ * the choices are PREF_DEFAULTS.
  */
 function join(name, email, ready, published, mine) {
   return locked_(() => {
@@ -108,7 +111,8 @@ function join(name, email, ready, published, mine) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That email looks incomplete.');
     if (byEmail_(email)) throw new Error('That email has already joined. Sign in with it instead.');
     if (findPerson_(name)) throw new Error('"' + name + '" is taken — add an initial or surname.');
-    sheet_('people').appendRow([safe_(name), safe_(email), new Date(), ready !== false, published !== false, mine === true]);
+    const pick = (v, k) => v === undefined ? PREF_DEFAULTS[k] : !!v;
+    sheet_('people').appendRow([safe_(name), safe_(email), new Date(), pick(ready, 'ready'), pick(published, 'published'), pick(mine, 'mine')]);
   });
 }
 
@@ -393,7 +397,7 @@ function subscribers_(kind, skillId) {
 /** A people row's email choice; blank (joined before the choice existed) means the default. */
 function wants_(p, kind) {
   const v = p[kind];
-  if (v === '' || v === undefined) return kind !== 'mine';
+  if (v === '' || v === undefined) return PREF_DEFAULTS[kind];
   return v === true || v === 'TRUE';
 }
 

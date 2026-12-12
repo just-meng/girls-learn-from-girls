@@ -448,8 +448,9 @@ const CHEERS = ['You are awesome!', 'Good choice ;-)', 'Look at you, making thin
   "High five! This one's going to be good.", 'Hooray, a hero has entered the chat.'];
 // CHECKS in Code.gs, worded.
 // Publishing sends the invitation itself, so it is not a step.
-const STEPS = [['date', 'Pick a date and time with the teachers and learners'], ['format', 'Agree format and length with the teacher'],
-  ['zoom', 'Create the Zoom link']];
+const STEP_LABELS = { date: 'Pick a date and time with the teachers and learners', format: 'Agree format and length with the teacher',
+  zoom: 'Create the Zoom link' };
+const steps = () => S.checks.map(k => [k, STEP_LABELS[k] || k]);   // CHECKS in Code.gs, in its order
 let draft = null;   // {id, when, zoom}: what the organiser has typed, kept across re-renders (polls)
 const when = iso => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const day = iso => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' });
@@ -515,7 +516,7 @@ function plan(s) {
   const ready = filled(s, d);
   return `<section class="plan">
     <h3>Your next steps</h3>
-    <ol>${STEPS.map(([k, label]) => `<li><label><input type="checkbox" data-check="${k}" ${s.session.checks.includes(k) ? 'checked' : ''}>${label}</label></li>`).join('')}</ol>
+    <ol>${steps().map(([k, label]) => `<li><label><input type="checkbox" data-check="${k}" ${s.session.checks.includes(k) ? 'checked' : ''}>${label}</label></li>`).join('')}</ol>
     <div class="fields">
       <label for="sWhen">Date</label><input type="datetime-local" id="sWhen" value="${esc(d.when)}">
       <label for="sHost">Host</label><input id="sHost" maxlength="40" value="${esc(d.host)}" placeholder="Who runs it on the day">
@@ -524,7 +525,7 @@ function plan(s) {
     <button class="btn" id="publishBtn" ${ready ? '' : 'disabled'}>${s.upcoming ? 'Update and email everyone' : 'Publish and email everyone'}</button>
   </section>`;
 }
-const filled = (s, d) => STEPS.every(([k]) => s.session.checks.includes(k)) && d.when && d.host && d.zoom;
+const filled = (s, d) => steps().every(([k]) => s.session.checks.includes(k)) && d.when && d.host && d.zoom;
 $('#skillBody').addEventListener('input', e => {
   if (!e.target.matches('#sWhen, #sHost, #sZoom')) return;
   draft = { id: openId, when: $('#sWhen').value, host: $('#sHost').value.trim(), zoom: $('#sZoom').value.trim() };
@@ -540,7 +541,7 @@ $('#skillBody').addEventListener('change', e => {
   const id = openId, on = e.target.checked;
   write('check', [me, id, k, on], () => {
     const x = session(id);
-    x.checks = STEPS.map(([c]) => c).filter(c => c === k ? on : x.checks.includes(c));
+    x.checks = S.checks.filter(c => c === k ? on : x.checks.includes(c));
   });
 });
 function publishSession() {
@@ -576,7 +577,7 @@ function openAdd() {
   // one colour per category: offer "+ New" only while a colour is free
   $('#catPick').innerHTML = S.categories.map(c =>
     `<label><input type="radio" name="cat" value="${esc(c.id)}" required><span style="${catVars(c.id)}">${esc(c.name)}</span></label>`).join('') +
-    (S.categories.length < 8 ? `<label><input type="radio" name="cat" value="__new" required><span style="--c:var(--mut);--on-c:var(--bg)">+ New</span></label>` : '');
+    (S.categories.length < S.maxCategories ? `<label><input type="radio" name="cat" value="__new" required><span style="--c:var(--mut);--on-c:var(--bg)">+ New</span></label>` : '');
   syncNewCat();
   $('#dAdd').showModal(); $('#addTitle').focus();
 }
@@ -626,14 +627,15 @@ $('#fAdd').addEventListener('submit', e => {
 
 // ---------- identity dialog ----------
 // Sign in with an email; the page shows the name. Email choices match wants_ in Code.gs.
-const PREFS = [['ready', 'a skill is ready for a session', true], ['published', 'a session is published', true],
-  ['mine', 'only for skills I teach, learn or organise', false]];
+const PREFS = [['ready', 'a skill is ready for a session'], ['published', 'a session is published'],
+  ['mine', 'only for skills I teach, learn or organise']];   // ticked by default: PREF_DEFAULTS in Code.gs
 document.querySelectorAll('[data-prefs]').forEach(f => f.innerHTML = '<legend>Email me when</legend>'
-  + PREFS.map(([k, label, on]) => `<label><input type="checkbox" data-pref="${k}" ${on ? 'checked' : ''}>${label}</label>`).join(''));
+  + PREFS.map(([k, label]) => `<label><input type="checkbox" data-pref="${k}">${label}</label>`).join(''));
 const readPrefs = form => PREFS.map(([k]) => form.querySelector(`[data-pref="${k}"]`).checked);
 function whoStep(step) {
   ['fSignIn', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).hidden = id !== step);
   $('#' + step).querySelectorAll('.err').forEach(e => e.hidden = true);
+  if (step === 'fJoin') PREFS.forEach(([k]) => $(`#fJoin [data-pref="${k}"]`).checked = !!(S && S.prefDefaults[k]));
   const f = { fSignIn: '#whoEmail', fJoin: '#whoName', fPrefs: '#fPrefs button' }[step]; $(f).focus();
 }
 const fail = (id, err) => { $(id).textContent = msg(err); $(id).hidden = false; };
