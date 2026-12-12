@@ -30,6 +30,15 @@ addCategory('Bea', 'Wellbeing'); addCategory('Eli', 'Funding');
 addSkill('Bea', 'Desk yoga', 'Ten minutes between imaging sessions', 'teach', catId('Wellbeing'));
 ['Chiara', 'Eli'].forEach(n => toggle(n, id('Desk yoga'), 'learn'));
 addSkill('Eli', 'Grant writing', '', 'learn', catId('Funding')); toggle('Fatma', id('Grant writing'), 'learn');
+// Zotero: Bea is organising, two steps done. Desk yoga: held last week (archived).
+check('Bea', id('Zotero'), 'date', true); check('Bea', id('Zotero'), 'format', true);
+toggle('Dana', id('Desk yoga'), 'learn'); toggle('Bea', id('Desk yoga'), 'organize');
+['date', 'format', 'zoom'].forEach(k => check('Bea', id('Desk yoga'), k, true));
+publish('Bea', id('Desk yoga'), new Date(Date.now() + 864e5).toISOString(), 'Bea', 'https://zoom.us/j/123');
+book.sessions.rows.find(r => r[0] === id('Desk yoga'))[2] = new Date(Date.now() - 7 * 864e5).toISOString();
+// Poster design ran once before and was reactivated: its earlier round is a history line.
+sheet_('history').appendRow([id('Poster design'), "'" + new Date(Date.now() - 60 * 864e5).toISOString(), 'Dana', 'Gina', 'Anna\\nBea\\nFatma']);
+CacheService.getScriptCache().remove('state');
 ` : '';
 
 const shim = `

@@ -29,7 +29,7 @@ function makeGas() {
       getRemainingDailyQuota: () => mail.quota,
       sendEmail(m) { mail.sent.push(m); mail.quota -= 1 + m.bcc.split(',').length; },
     },
-    Session: { getEffectiveUser: () => ({ getEmail: () => 'organiser@x.org' }) },
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'organiser@x.org' }), getScriptTimeZone: () => 'UTC' },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/x/exec' }) },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ({
@@ -42,7 +42,7 @@ function makeGas() {
     CacheService: { getScriptCache: () => ({
       get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k),
     }) },
-    Utilities: { getUuid: () => String(++uuid).padStart(8, '0') + '-xxxx' },
+    Utilities: { getUuid: () => String(++uuid).padStart(8, '0') + '-xxxx', formatDate: d => d.toISOString().slice(0, 16) },
     HtmlService: {},
   };
 }

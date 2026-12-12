@@ -8,12 +8,17 @@
  *   links  : skillId | name | role | added  (role = "teach", "learn" or "organize")
  *   categories : id | name | addedBy | added  (order = colour order on the page; max 8)
  *   notified : skillId | sent            (skills whose "ready for a session" email went out)
+ *   sessions : skillId | checks | when | zoom | published | host   (the organisers' current session for a skill;
+ *              checks = ticked CHECKS, comma-separated; when = ISO time; past + published = archived)
+ *   history : skillId | when | taught | organised | learned   (one row per held session, written on
+ *              reactivation; one name per line in a cell)
  *
  * Skills point at a category by its id, so the organiser can rename a category
  * (edit its name cell) without touching the skills. Never change an id.
  *
  * Emails stay in the sheet: they are never sent to the page. When a skill first becomes ripe
- * (RIPE below), everyone who signed up gets one email about it, in Bcc.
+ * (RIPE below), everyone who signed up gets one email about it, in Bcc. Publishing a session
+ * emails everyone the invitation the same way.
  */
 
 const SHEETS = {
@@ -22,11 +27,17 @@ const SHEETS = {
   links: ['skillId', 'name', 'role', 'added'],
   categories: ['id', 'name', 'addedBy', 'added'],
   notified: ['skillId', 'sent'],
+  sessions: ['skillId', 'checks', 'when', 'zoom', 'published', 'host'],
+  history: ['skillId', 'when', 'taught', 'organised', 'learned'],
 };
 const ROLES = ['teach', 'learn', 'organize'];
 // A skill is ripe, ready for a session, with this many teachers and learners. Only then can
 // someone sign up to organise it. The page reads it from getState.
 const RIPE = { teach: 1, learn: 3 };
+// The organisers' checklist; all ticked unlocks Publish. The page words them. Who hosts on the
+// day is a field of its own: it may be someone other than the organisers. There is no invite
+// step: Publish emails the invitation itself.
+const CHECKS = ['date', 'format', 'zoom'];
 // Starting categories, written to the categories tab when it is first created.
 // People can add more, up to one per colour on the page. Rename or reorder them in the sheet
 // freely; skills follow the id, so they keep their category.
@@ -56,6 +67,11 @@ function getState() {
     })),
     links: rows_('links').map(l => ({
       skillId: String(l.skillId), name: String(l.name), role: String(l.role),
+    })),
+    sessions: rows_('sessions').map(r => ({ skillId: String(r.skillId), ...session_(r) })),
+    history: rows_('history').map(h => ({
+      skillId: String(h.skillId), when: String(h.when),
+      taught: names_(h.taught), organised: names_(h.organised), learned: names_(h.learned),
     })),
   });
   cache.put('state', state, 60);
@@ -92,6 +108,7 @@ function addSkill(name, title, description, role, categoryId) {
     description = String(description || '').trim().slice(0, 400);
     if (!title || title.length > 30) throw new Error('Skill name: up to 30 characters, please.');
     let skill = rows_('skills').find(s => key_(s.title) === key_(title));
+    if (skill && past_(skill.id)) throw new Error('That session is over. Reactivate it to start a new round.');
     if (!skill) {
       if (!categories_().some(c => c.id === String(categoryId))) throw new Error('Pick a category.');
       skill = { id: Utilities.getUuid().slice(0, 8) };
@@ -127,6 +144,7 @@ function toggle(name, skillId, role) {
     const who = person_(name);
     role = role_(role);
     if (!rows_('skills').some(s => String(s.id) === String(skillId))) throw new Error('That skill no longer exists.');
+    if (past_(skillId)) throw new Error('That session is over. Reactivate it to start a new round.');
     const link = rows_('links').find(l =>
       String(l.skillId) === String(skillId) && key_(l.name) === key_(who) && l.role === role);
     if (link) sheet_('links').deleteRow(link._row);
@@ -151,6 +169,104 @@ function removeSkill(name, skillId) {
     links.map(l => l._row).sort((a, b) => b - a).forEach(r => sheet_('links').deleteRow(r));
     sheet_('skills').deleteRow(skill._row);
   });
+}
+
+// ---------- sessions (organisers only) ----------
+
+/** Tick or untick one checklist item. */
+function check(name, skillId, item, on) {
+  return locked_(() => {
+    organiser_(name, skillId);
+    if (CHECKS.indexOf(item) < 0) throw new Error('Unknown checklist item.');
+    const s = currentSession_(skillId);
+    s.checks = CHECKS.filter(c => c === item ? !!on : s.checks.indexOf(c) >= 0);
+    saveSession_(skillId, s);
+  });
+}
+
+/**
+ * Publish (or update) the session: needs the whole checklist, a future time, a host and a Zoom link.
+ * Every publish emails everyone who signed up (an update too, so a changed time reaches people). If
+ * the email cannot go out, nothing is published: the organisers see the error and can try again.
+ */
+function publish(name, skillId, when, host, zoom) {
+  return locked_(() => {
+    organiser_(name, skillId);
+    const s = currentSession_(skillId);
+    if (CHECKS.some(c => s.checks.indexOf(c) < 0)) throw new Error('Tick off the checklist first.');
+    const t = new Date(when);
+    if (isNaN(t.getTime())) throw new Error('Pick a date and time.');
+    if (t <= new Date()) throw new Error('That time has already passed.');
+    host = clean_(host);
+    if (host.length < 2 || host.length > 40) throw new Error('Host: 2–40 characters, please.');
+    zoom = clean_(zoom);
+    if (!/^https:\/\/\S+$/.test(zoom)) throw new Error('The Zoom link should start with https://');
+    const skill = rows_('skills').find(k => String(k.id) === String(skillId));
+    const day = Utilities.formatDate(t, Session.getScriptTimeZone(), 'EEEE d MMMM yyyy, HH:mm z');
+    mailAll_((s.published ? 'Changed: ' : 'Invitation: ') + '"' + skill.title + '" on ' + day,
+      (s.published ? 'The session has changed. ' : '') + 'You are invited to "' + skill.title + '".\n\n'
+        + 'When: ' + day + '\nHosted by: ' + host + '\nJoin on Zoom: ' + zoom + '\n\n'
+        + 'Who teaches and who signed up: ' + ScriptApp.getService().getUrl() + '\n');
+    saveSession_(skillId, { checks: s.checks, when: t.toISOString(), host, zoom, published: true });
+  });
+}
+
+/**
+ * After a session has happened the skill is inactive, a record of who took part. Reactivating it
+ * starts a new round from scratch: the session, every learner, teacher and organiser, and the
+ * ripe email's mark are cleared, so people sign up afresh and the next ripening is announced.
+ * The held session is kept as a line in the history tab.
+ */
+function reactivate(name, skillId) {
+  return locked_(() => {
+    person_(name);
+    if (!past_(skillId)) throw new Error('Only a past session can be reactivated.');
+    const links = rows_('links').filter(l => String(l.skillId) === String(skillId));
+    // one name per line: names may contain commas
+    const inRole = r => safe_(links.filter(l => l.role === r).map(l => String(l.name)).join('\n'));
+    sheet_('history').appendRow([String(skillId), "'" + currentSession_(skillId).when, inRole('teach'), inRole('organize'), inRole('learn')]);
+    const rows = [['sessions', sessionRow_(skillId)],
+      ...rows_('links').filter(l => String(l.skillId) === String(skillId)).map(l => ['links', l]),
+      ...rows_('notified').filter(n => String(n.skillId) === String(skillId)).map(n => ['notified', n])];
+    // delete bottom-up within each tab so row numbers stay valid
+    rows.sort((a, b) => b[1]._row - a[1]._row).forEach(([tab, r]) => sheet_(tab).deleteRow(r._row));
+  });
+}
+
+/** Has the skill's published session happened? Then it is inactive until reactivated. */
+function past_(skillId) {
+  const s = currentSession_(skillId);
+  return s.published && new Date(s.when) <= new Date();
+}
+
+function organiser_(name, skillId) {
+  const who = person_(name);
+  const is = rows_('links').some(l =>
+    String(l.skillId) === String(skillId) && key_(l.name) === key_(who) && l.role === 'organize');
+  if (!is) throw new Error('Only the organisers of this session can do that.');
+  return who;
+}
+
+const sessionRow_ = skillId => rows_('sessions').find(r => String(r.skillId) === String(skillId));
+
+/** A sessions row as {checks, when, host, zoom, published}. */
+function session_(r) {
+  return {
+    checks: String(r.checks || '').split(',').filter(c => CHECKS.indexOf(c) >= 0),
+    when: String(r.when || ''), host: String(r.host || ''), zoom: String(r.zoom || ''), published: r.published === true || r.published === 'TRUE',
+  };
+}
+
+function currentSession_(skillId) {
+  const r = sessionRow_(skillId);
+  return r ? session_(r) : { checks: [], when: '', host: '', zoom: '', published: false };
+}
+
+function saveSession_(skillId, s) {
+  const old = sessionRow_(skillId);
+  if (old) sheet_('sessions').deleteRow(old._row);
+  // ' keeps the ISO time as text: Sheets would otherwise turn it into a date in the sheet's own time zone
+  sheet_('sessions').appendRow([String(skillId), s.checks.join(','), s.when ? "'" + s.when : '', safe_(s.zoom || ''), !!s.published, safe_(s.host || '')]);
 }
 
 // ---------- ripe ----------
@@ -195,6 +311,8 @@ function mailAll_(subject, body) {
 }
 
 // ---------- helpers ----------
+
+const names_ = s => String(s || '').split('\n').map(n => n.trim()).filter(Boolean);
 
 /** Run a write under a lock, then return the fresh board. */
 function locked_(fn) {

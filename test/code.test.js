@@ -17,7 +17,7 @@ function server() {
   return { ctx, gas };
 }
 
-// people | "title (category)" | "title:name:role" links | categories, mails (compared only when a case lists them)
+// people | "title (category)" | "title:name:role" links | categories, mails, sessions, history (compared only when a case lists them)
 function summary(ctx, gas) {
   const s = JSON.parse(ctx.getState());
   const title = id => s.skills.find(k => k.id === id).title;
@@ -28,6 +28,8 @@ function summary(ctx, gas) {
     links: s.links.map(l => `${title(l.skillId)}:${l.name}:${l.role}`),
     categories: s.categories.map(c => `${c.id}:${c.name}`),
     mails: gas.mail.sent.map(m => `${m.subject} -> ${m.to} | ${m.bcc}`),
+    sessions: s.sessions.map(x => `${title(x.skillId)}:${x.checks.join(',')}:${x.when}:${x.host}:${x.zoom}:${x.published ? 'published' : 'draft'}`),
+    history: s.history.map(h => `${title(h.skillId)}:${h.when} taught ${h.taught} organised ${h.organised} learned ${h.learned}`),
   };
 }
 
@@ -111,6 +113,46 @@ const CASES = [
     error: /ready for a session/ },
   { name: 'a new skill cannot be organised', steps: [anna, ['addSkill', 'Anna', 'R', '', 'organize', 'c2']], error: /ready for a session/ },
 
+  // sessions: organisers tick the checklist, then publish; a past session is inactive until reactivated
+  ...(() => {
+    const org = [...ripeR, ['toggle', 'Eli', '00000001', 'organize']];
+    const tick = ['date', 'format', 'zoom'].map(i => ['check', 'Eli', '00000001', i, true]);
+    const when = '2099-01-02T10:00:00.000Z', zoom = 'https://zoom.us/j/1';
+    const held = ['sheetEdit', 'sessions', '00000001', 'when', '2000-01-01T10:00:00.000Z'];   // the date has passed
+    const base = { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'] };
+    const ripeMail = '"R" is ready for a session -> ' + everyone;
+    return [
+      { name: 'publishing emails everyone the invitation; an update emails the change',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], ['publish', 'Eli', '00000001', '2099-01-03T10:00:00.000Z', 'Fatma', zoom]],
+        expect: { ...base, sessions: [`R:date,format,zoom:2099-01-03T10:00:00.000Z:Fatma:${zoom}:published`],
+          mails: [ripeMail, `Invitation: "R" on 2099-01-02T10:00 -> ${everyone}`, `Changed: "R" on 2099-01-03T10:00 -> ${everyone}`] } },
+      { name: 'if the invitation cannot be emailed, nothing is published',
+        steps: [...org, ...tick, ['quota', 0], ['try', 'publish', 'Eli', '00000001', when, 'Fatma', zoom]],
+        expect: { ...base, sessions: ['R:date,format,zoom::::draft'], mails: [ripeMail] } },
+      { name: 'unticking takes the item off', steps: [...org, ...tick.slice(0, 2), ['check', 'Eli', '00000001', 'date', false]],
+        expect: { ...base, sessions: ['R:format::::draft'] } },
+      { name: 'only an organiser can tick', steps: [...org, ['check', 'Bea', '00000001', 'date', true]], error: /Only the organisers/ },
+      { name: 'publishing needs the whole checklist', steps: [...org, ...tick.slice(0, 2), ['publish', 'Eli', '00000001', when, 'Fatma', zoom]],
+        error: /checklist/ },
+      { name: 'publishing needs a future time', steps: [...org, ...tick, ['publish', 'Eli', '00000001', '2000-01-01T10:00', 'Fatma', zoom]],
+        error: /passed/ },
+      { name: 'publishing needs a host', steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, ' ', zoom]], error: /Host/ },
+      { name: 'publishing needs an https link', steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', 'zoom.us/j/1']],
+        error: /https/ },
+      { name: 'a session that has not happened yet cannot be reactivated',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], ['reactivate', 'Bea', '00000001']], error: /past session/ },
+      { name: 'a past session is inactive: nobody can join it',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['toggle', 'Eli', '00000001', 'teach']], error: /over/ },
+      { name: 'a past session is inactive: adding its title does not join it',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['addSkill', 'Eli', 'r', '', 'learn', 'c2']], error: /over/ },
+      { name: 'reactivating clears the session and everyone; ripening again emails again',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['reactivate', 'Bea', '00000001'],
+          ['toggle', 'Anna', '00000001', 'teach'], ...['Bea', 'Chiara', 'Dana'].map(n => ['toggle', n, '00000001', 'learn'])],
+        expect: { ...base, links: rLinks, sessions: [], mails: [ripeMail, `Invitation: "R" on 2099-01-02T10:00 -> ${everyone}`, ripeMail],
+          history: ['R:2000-01-01T10:00:00.000Z taught Anna organised Eli learned Bea,Chiara,Dana'] } },
+    ];
+  })(),
+
   // text that looks like a formula is stored as text, not executed by Sheets
   { name: 'formula-looking input stays text',
     steps: [anna, ['addSkill', 'Anna', '=HYPERLINK("x")', '', 'learn', 'c2']],
@@ -129,12 +171,16 @@ for (const c of CASES) {
         if (fn === 'sheetEdit') rows[i][rows[0].indexOf(col)] = value; else rows.splice(i, 1);
         gas.CacheService.getScriptCache().remove('state');     // like the 60 s cache expiring
       } else if (fn === 'quota') gas.mail.quota = args[0];
+      else if (fn === 'try') {                                  // a call that fails; the case checks what it left behind
+        try { ctx[args[0]](...args.slice(1)); } catch (e) { /* expected */ }
+        gas.CacheService.getScriptCache().remove('state');     // a failed write keeps the cache; look at the sheet itself
+      }
       else ctx[fn](...args);
     }
     if (c.error) assert.throws(() => ctx[last[0]](...last.slice(1)), c.error);
     else {
       const got = summary(ctx, gas);
-      for (const k of ['categories', 'mails']) if (!c.expect[k]) delete got[k];
+      for (const k of ['categories', 'mails', 'sessions', 'history']) if (!c.expect[k]) delete got[k];
       assert.deepStrictEqual(got, c.expect);
     }
   });

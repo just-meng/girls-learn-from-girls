@@ -18,7 +18,7 @@ People type a name. On their first visit they also leave an email, which is stor
 6. Authorise. Google asks to let the script edit the sheet and send email as you. It warns that the app is unverified, because it's your own script. Choose *Advanced → Go to … (unsafe)*.
 7. Share the `…/exec` URL with participants.
 
-The tabs `people`, `skills`, `links`, `categories` and `notified` are created on the first visit. `categories` starts with five entries (Methods & stats, Coding, Tools, Career, Communication). Participants can add more, up to 8, one per colour. The row order sets the colour order. To rename a category, edit its `name` in the `categories` tab; its skills follow, because `skills.categoryId` points at the category's `id` (`c1`, `c2`, …). Never edit the `id` column. A skill whose `categoryId` matches no row shows as grey "Other".
+The tabs `people`, `skills`, `links`, `categories`, `notified`, `sessions` and `history` are created on the first visit. `categories` starts with five entries (Methods & stats, Coding, Tools, Career, Communication). Participants can add more, up to 8, one per colour. The row order sets the colour order. To rename a category, edit its `name` in the `categories` tab; its skills follow, because `skills.categoryId` points at the category's `id` (`c1`, `c2`, …). Never edit the `id` column. A skill whose `categoryId` matches no row shows as grey "Other".
 
 ### Updating the code later
 
@@ -26,11 +26,13 @@ Paste the new files, then **Deploy → Manage deployments → ✎ → Version: N
 
 ## Organising a session
 
-Once a skill is ripe, anyone can tap *I will organise the session*, and gets a cheerful message for it. Their name shows on the skill, so the teachers and learners know whom to talk to.
+Once a skill is ripe, anyone signed in can tap *I will organise the session*. They get a cheerful message and a checklist only organisers can tick: pick a date and time with the teachers and learners, agree format and length with the teacher, create the Zoom link. With every step ticked and a date, a host (whoever runs it on the day, not necessarily the organiser) and a Zoom link filled in, *Publish* puts them on the skill for everyone and emails the invitation to everyone who signed up. Changing a published session emails everyone again. Once the date has passed, the skill turns grey and becomes inactive: its dialog only records when it was held and who taught, organised and wanted to learn. *Reactivate* starts a new round from scratch: the session and every sign-up are cleared, and the next time it ripens, everyone gets the email again. The held session stays on the skill as one line under its description. Organisers sign in with the *Who are you?* button. Name-only, like everything here: it trusts people not to use someone else's name.
+
+The `sessions` tab holds one row per skill being organised: the ticked steps, the time (ISO, UTC), the Zoom link, whether it is published, and the host. When a skill is reactivated, its held session moves to the `history` tab: the time and the names of who taught, organised and wanted to learn, one name per line.
 
 ## Emails
 
-When a skill first becomes ripe, the script sends one email from your Gmail account: to you, with everyone in the `people` tab in Bcc, so nobody sees the others' addresses. It goes out once per skill, even if someone leaves and the skill ripens again. The `notified` tab records which skills have had theirs; delete a row there to send it again on the next tap.
+When a skill first becomes ripe, the script sends one email from your Gmail account: to you, with everyone in the `people` tab in Bcc, so nobody sees the others' addresses. It goes out once per skill, even if someone leaves and the skill ripens again. The `notified` tab records which skills have had theirs; delete a row there to send it again on the next tap. Publishing a session sends the invitation the same way, every time it is published or changed. If Google's daily limit is too low to reach everyone, nothing is published and the organiser sees why.
 
 Gmail limits how many recipients a script may email per day: 100 on a personal account, 1500 on Google Workspace (Google's quotas page; check yours). Each ripe email counts once per person signed up. If the quota is too small, the email is skipped, the tap still counts, and the next tap on that skill tries again. Skipped sends are logged under **Executions** in the Apps Script editor.
 

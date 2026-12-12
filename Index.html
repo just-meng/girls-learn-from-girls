@@ -69,6 +69,10 @@ h1 .l{color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fil
 .b.new{animation:grow .45s ease-out}
 .b.pop{animation:pop .45s ease-out}
 .b.ripe.pop{animation:pop .45s ease-out}
+/* past session: grey, still, set after .has/.none so it wins */
+.b.past{background:color-mix(in srgb,var(--mut) 14%,var(--bg));border:2px solid color-mix(in srgb,var(--mut) 35%,var(--bg));color:var(--mut)}
+.legend .pastkey{padding-left:18px;border-left:1px solid var(--hair);color:var(--mut)}
+.legend .lp{background:color-mix(in srgb,var(--mut) 14%,var(--bg));border:2px solid color-mix(in srgb,var(--mut) 35%,var(--bg))}
 @keyframes grow{from{transform:scale(0)}}
 @keyframes pop{35%{transform:scale(1.15)}}
 
@@ -84,6 +88,7 @@ dialog::backdrop{background:rgba(20,18,30,.45)}
 dialog h2{margin:0;padding-right:36px;font:700 22px/1.2 var(--font);text-wrap:balance}
 dialog p{margin:0}
 .desc{color:var(--mut)}
+.hist{margin:0;padding-left:20px;color:var(--mut);font-size:14px}
 @media (max-width:600px){dialog{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}}
 
 .roles{display:grid;gap:10px}
@@ -96,6 +101,9 @@ dialog p{margin:0}
 .faces span{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--hair)}
 .faces:empty{display:none}
 .tag{justify-self:start;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--c);color:var(--on-c)}
+/* organiser panel: checklist, date + Zoom, publish */
+.plan{border-radius:16px;padding:14px;background:var(--panel);display:grid;gap:10px}
+.plan h3{margin:0;font:700 16px/1.3 var(--font)}
 .cheer{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:20;pointer-events:none;
   max-width:min(360px,calc(100vw - 48px));padding:18px 24px;border-radius:22px;text-align:center;
   font:800 20px/1.3 var(--font);background:var(--ink);color:var(--bg);box-shadow:0 16px 48px rgba(0,0,0,.35);
@@ -103,6 +111,13 @@ dialog p{margin:0}
 @keyframes cheer{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}6%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}
   10%{transform:translate(-50%,-50%) scale(1)}88%{opacity:1}100%{opacity:0}}
 .confetti{position:fixed;inset:0;width:100vw;height:100vh;z-index:19;pointer-events:none}
+.plan ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.plan li label{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}
+.plan li input{width:20px;height:20px;min-height:0;accent-color:var(--ink);flex:none}
+.fields{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;font-size:14px;font-weight:600}
+.fields input{min-height:42px;font-size:14px}
+.when{margin:0;padding:12px;border-radius:12px;background:var(--panel);font-weight:600}
+.when a{color:inherit}
 .lnk{border:0;background:none;color:var(--mut);text-decoration:underline;font-size:14px;justify-self:start;padding:4px 0}
 
 input,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--hair);border-radius:12px;background:var(--bg);font-size:16px}
@@ -136,7 +151,7 @@ textarea{min-height:80px;resize:vertical}
 <header>
   <div><h1>girls learn from girls</h1>
     <p class="tagline">A safe space where women, trans, inter and non-binary scientists learn and grow together.</p></div>
-  <button class="me" id="meBtn" title="Not you? Switch name" hidden></button>
+  <button class="me" id="meBtn"></button>
 </header>
 <div class="legend" aria-label="How to read the bubbles">
   <span><i class="lh"></i>has a teacher</span>
@@ -245,12 +260,19 @@ function skills() {
   const by = {};
   S.skills.forEach(s => by[s.id] = { ...s, teach: [], learn: [], organize: [] });
   S.links.forEach(l => by[l.skillId] && by[l.skillId][l.role] && by[l.skillId][l.role].push(l.name));
-  return Object.values(by).map(s => ({
-    ...s,
-    n: s.teach.length + s.learn.length,   // size = demand; organisers usually teach or learn too
-    ripe: s.teach.length >= S.ripe.teach && s.learn.length >= S.ripe.learn,   // RIPE in Code.gs
-    mine: !!me && [...s.teach, ...s.learn, ...s.organize].some(n => key(n) === key(me)),
-  }));
+  const now = Date.now();
+  return Object.values(by).map(s => {
+    const session = S.sessions.find(x => x.skillId === s.id) || { checks: [], when: '', host: '', zoom: '', published: false };
+    const past = session.published && new Date(session.when).getTime() <= now;
+    return {
+      ...s, session, past,
+      upcoming: session.published && !past,
+      n: s.teach.length + s.learn.length,   // size = demand; organisers usually teach or learn too
+      ripe: !past && s.teach.length >= S.ripe.teach && s.learn.length >= S.ripe.learn,   // RIPE in Code.gs
+      mine: !!me && [...s.teach, ...s.learn, ...s.organize].some(n => key(n) === key(me)),
+      organiser: !!me && s.organize.some(n => key(n) === key(me)),
+    };
+  });
 }
 // categories are [{id, name}]; skills point at one by id. Unknown id → grey "Other".
 function catKey(id) { const i = S.categories.findIndex(c => c.id === id); return i < 0 ? 'x' : i; }
@@ -259,7 +281,9 @@ const catName = id => (S.categories.find(c => c.id === id) || { name: 'Other' })
 function renderLegend() {
   const other = S.skills.some(s => catKey(s.categoryId) === 'x');
   $('#cats').innerHTML = [...S.categories, ...(other ? [{ id: '', name: 'Other' }] : [])]
-    .map(c => `<span class="cat" style="${catVars(c.id)}"><i></i>${esc(c.name)}</span>`).join('');
+    .map(c => `<span class="cat" style="${catVars(c.id)}"><i></i>${esc(c.name)}</span>`).join('')
+    // not a category, and nothing to act on: set apart at the end, only while there is a past session
+    + (skills().some(s => s.past) ? '<span class="pastkey"><i class="lp"></i>past session</span>' : '');
 }
 const ensureMe = fn => { if (me) fn(); else { pending = fn; openWho(); } };
 
@@ -309,7 +333,7 @@ const els = new Map();
 let firstPaint = true;
 function renderField() {
   const field = $('#field');
-  const list = skills().sort((a, b) => b.n - a.n || b.teach.length - a.teach.length || a.title.localeCompare(b.title));
+  const list = skills().sort((a, b) => a.past - b.past || b.n - a.n || b.teach.length - a.teach.length || a.title.localeCompare(b.title));
   $('#fieldState').hidden = list.length > 0;
   $('#fieldState').textContent = 'Nothing here yet. Tap + to add the first skill.';
   const W = field.clientWidth;
@@ -333,6 +357,7 @@ function renderField() {
     el.classList.toggle('has', s.teach.length > 0);
     el.classList.toggle('none', s.teach.length === 0);
     el.classList.toggle('ripe', s.ripe);
+    el.classList.toggle('past', s.past);
     el.style.setProperty('--hop-delay', (i * 0.7) + 's');  // stagger hops
     el.classList.toggle('mine', s.mine);
     el.classList.add('b');
@@ -340,9 +365,10 @@ function renderField() {
     el.style.setProperty('--on-c', `var(--on-cat${catKey(s.categoryId)})`);
     const counts = [s.learn.length ? '🙋' + s.learn.length : '', s.teach.length ? '🎓' + s.teach.length : '',
       s.organize.length ? '📋' + s.organize.length : ''].filter(Boolean).join(' ');
-    const html = `<span class="t">${esc(s.title)}</span>${counts ? `<span class="c">${counts}</span>` : ''}`;
+    const html = `<span class="t">${esc(s.title)}</span>${counts ? `<span class="c">${counts}</span>` : ''}`
+      + (s.upcoming ? `<span class="c">📅 ${esc(day(s.session.when))}</span>` : '');
     if (el.innerHTML !== html) el.innerHTML = html;
-    el.setAttribute('aria-label', `${s.title}: ${s.learn.length} want to learn, ${s.teach.length} can teach${s.ripe ? ', ready for a session' : ''}${s.organize.length ? `, ${s.organize.length} organising` : ''}`);
+    el.setAttribute('aria-label', `${s.title}: ${s.learn.length} want to learn, ${s.teach.length} can teach${s.ripe ? ', ready for a session' : ''}${s.organize.length ? `, ${s.organize.length} organising` : ''}${s.upcoming ? ', session on ' + when(s.session.when) : ''}${s.past ? ', past session' : ''}`);
     el.style.setProperty('--r', r + 'px');
     Object.assign(el.style, {
       width: 2 * r + 'px', height: 2 * r + 'px',
@@ -368,9 +394,9 @@ function pop(id) {
 
 // ---------- render ----------
 function render() {
-  // no sign-in button: people are asked who they are on their first action; afterwards the name shows here
-  $('#meBtn').hidden = !me;
-  $('#meBtn').textContent = '👤 ' + me;
+  // signing in is how organisers get their checklist; otherwise people are asked on their first action
+  $('#meBtn').textContent = me ? '👤 ' + me : '👤 Who are you?';
+  $('#meBtn').title = me ? 'Not you? Switch name' : 'Sign in';
   if (!S) return;
   renderLegend();
   renderField();
@@ -391,22 +417,33 @@ function renderSkill() {
     <span class="tag">${esc(catName(s.categoryId))}</span>
     <h2>${esc(s.title)}</h2>
     ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
+    ${history(s)}
+    ${s.past ? pastView(s) : s.organiser ? organiserView(s) : `
     <div class="roles">${role('learn', '🙋', 'I want to learn', s.learn)}${role('teach', '🎓', 'I can teach', s.teach)}</div>
     ${s.ripe || s.organize.length ? `<div class="roles">${role('organize', '📋', 'I will organise the session', s.organize)}</div>` : ''}
-    ${canRemove ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}`;
+    ${s.upcoming ? `<p class="when">📅 ${esc(when(s.session.when))} · hosted by ${esc(s.session.host)} · <a href="${esc(s.session.zoom)}" target="_blank" rel="noopener">Join on Zoom</a></p>` : ''}`}
+    ${canRemove && !s.past ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}`;
   if (focused) { const b = $('#skillBody [data-role="' + focused + '"]'); b && b.focus(); }
 }
 
 // ---------- skill dialog ----------
 function openSkill(id) { openId = id; renderSkill(); if (!$('#dSkill').open) $('#dSkill').showModal(); }
-$('#dSkill').addEventListener('close', () => { openId = null; $('#dSkill').querySelectorAll('.cheer, .confetti').forEach(e => e.remove()); });
+$('#dSkill').addEventListener('close', () => { openId = null; draft = null; $('#dSkill').querySelectorAll('.cheer, .confetti').forEach(e => e.remove()); });
 
-// ---------- organising ----------
+// ---------- organiser panel ----------
 // Shown once, at random, to someone who has just signed up to organise.
 const CHEERS = ['You are awesome!', 'Good choice ;-)', 'Look at you, making things happen!',
   "A session is born. Well, almost. You're its midwife.", 'Brilliant. Every good session starts with someone like you.',
   'Yes! The learners just got a little bit luckier.', 'Great call! Knowledge moves because people like you move it.',
   "High five! This one's going to be good.", 'Hooray, a hero has entered the chat.'];
+// CHECKS in Code.gs, worded.
+// Publishing sends the invitation itself, so it is not a step.
+const STEPS = [['date', 'Pick a date and time with the teachers and learners'], ['format', 'Agree format and length with the teacher'],
+  ['zoom', 'Create the Zoom link']];
+let draft = null;   // {id, when, zoom}: what the organiser has typed, kept across re-renders (polls)
+const when = iso => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const day = iso => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' });
+const localInput = iso => { if (!iso) return ''; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 // A short pop-up with confetti in the category colours. Inside the open dialog, because a modal
 // dialog sits in the top layer, above anything else on the page. Reduced motion: the message only.
 function celebrate(text) {
@@ -438,6 +475,69 @@ function celebrate(text) {
     requestAnimationFrame(frame);
   })(t0);
 }
+const names = (label, list) => `<p class="small"><b>${label}:</b> ${list.length ? list.map(esc).join(', ') : '–'}</p>`;
+// A past session is inactive: a record of what happened, and a way to start a new round.
+function pastView(s) {
+  return `<p class="when">Held on ${esc(when(s.session.when))}</p>
+    ${names('Taught by', s.teach)}${names('Organised by', s.organize)}${names('Wanted to learn', s.learn)}
+    <button class="btn ghost" id="reactivateBtn">↻ Reactivate</button>
+    <p class="small">Reactivating starts a new round: the learners, teachers and organisers above are cleared, and everyone signs up afresh.</p>`;
+}
+// Earlier rounds of a reactivated skill, one line each, newest first.
+function history(s) {
+  const h = (S.history || []).filter(x => x.skillId === s.id).sort((a, b) => b.when.localeCompare(a.when));
+  if (!h.length) return '';
+  const date = iso => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  const part = (label, list) => list.length ? ` · ${label} ${list.map(esc).join(', ')}` : '';
+  return `<ul class="hist">${h.map(x => `<li>Held on ${esc(date(x.when))}${part('taught by', x.taught)}${part('organised by', x.organised)}${part('wanted to learn:', x.learned)}</li>`).join('')}</ul>`;
+}
+// What an organiser sees instead of the join buttons: who is in, the published session, the plan.
+function organiserView(s) {
+  return `${names('Teaching', s.teach)}${names('Learning', s.learn)}${s.organize.length > 1 ? names('Organising with you', s.organize.filter(n => key(n) !== key(me))) : ''}
+    ${s.upcoming ? `<p class="when">📅 ${esc(when(s.session.when))} · hosted by ${esc(s.session.host)} · <a href="${esc(s.session.zoom)}" target="_blank" rel="noopener">Join on Zoom</a></p>` : ''}
+    ${plan(s)}
+    <button class="lnk" data-role="organize">Step down as organiser</button>`;
+}
+function plan(s) {
+  const d = draft && draft.id === s.id ? draft : { when: localInput(s.session.when), host: s.session.host, zoom: s.session.zoom };
+  const ready = filled(s, d);
+  return `<section class="plan">
+    <h3>Your next steps</h3>
+    <ol>${STEPS.map(([k, label]) => `<li><label><input type="checkbox" data-check="${k}" ${s.session.checks.includes(k) ? 'checked' : ''}>${label}</label></li>`).join('')}</ol>
+    <div class="fields">
+      <label for="sWhen">Date</label><input type="datetime-local" id="sWhen" value="${esc(d.when)}">
+      <label for="sHost">Host</label><input id="sHost" maxlength="40" value="${esc(d.host)}" placeholder="Who runs it on the day">
+      <label for="sZoom">Link</label><input type="url" id="sZoom" value="${esc(d.zoom)}" placeholder="https://zoom.us/j/…">
+    </div>
+    <button class="btn" id="publishBtn" ${ready ? '' : 'disabled'}>${s.upcoming ? 'Update and email everyone' : 'Publish and email everyone'}</button>
+  </section>`;
+}
+const filled = (s, d) => STEPS.every(([k]) => s.session.checks.includes(k)) && d.when && d.host && d.zoom;
+$('#skillBody').addEventListener('input', e => {
+  if (!e.target.matches('#sWhen, #sHost, #sZoom')) return;
+  draft = { id: openId, when: $('#sWhen').value, host: $('#sHost').value.trim(), zoom: $('#sZoom').value.trim() };
+  $('#publishBtn').disabled = !filled(skills().find(x => x.id === openId), draft);
+});
+function session(id) {   // the skill's session in S, created on first write
+  let x = S.sessions.find(y => y.skillId === id);
+  if (!x) S.sessions.push(x = { skillId: id, checks: [], when: '', host: '', zoom: '', published: false });
+  return x;
+}
+$('#skillBody').addEventListener('change', e => {
+  const k = e.target.dataset.check; if (!k) return;
+  const id = openId, on = e.target.checked;
+  write('check', [me, id, k, on], () => {
+    const x = session(id);
+    x.checks = STEPS.map(([c]) => c).filter(c => c === k ? on : x.checks.includes(c));
+  });
+});
+function publishSession() {
+  const id = openId, t = new Date($('#sWhen').value), host = $('#sHost').value.trim(), zoom = $('#sZoom').value.trim();
+  if (isNaN(t)) { toast('Pick a date and time.'); return; }
+  write('publish', [me, id, t.toISOString(), host, zoom], () => Object.assign(session(id), { when: t.toISOString(), host, zoom, published: true }))
+    .then(ok => { if (ok) { draft = null; toast('📅 Published, and everyone has been emailed'); renderSkill(); } });
+}
+
 function toggleRole(id, role) {
   ensureMe(() => {
     const claiming = role === 'organize' && !S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me));
@@ -559,6 +659,11 @@ document.addEventListener('click', e => {
   const r = t.closest('#skillBody [data-role]'); if (r) { toggleRole(openId, r.dataset.role); return; }
   if (t.closest('#rmBtn')) { const id = openId; $('#dSkill').close(); write('removeSkill', [me, id], () => { S.skills = S.skills.filter(s => s.id !== id); S.links = S.links.filter(l => l.skillId !== id); }); return; }
   if (t.closest('#meBtn')) { openWho(); return; }
+  if (t.closest('#publishBtn')) { publishSession(); return; }
+  if (t.closest('#reactivateBtn')) { const id = openId; ensureMe(() => write('reactivate', [me, id], () => {
+    const s = skills().find(x => x.id === id);
+    S.history = [...(S.history || []), { skillId: id, when: s.session.when, taught: s.teach, organised: s.organize, learned: s.learn }];
+    S.sessions = S.sessions.filter(x => x.skillId !== id); S.links = S.links.filter(l => l.skillId !== id); })); return; }
 });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => S && renderField(), 150); });
 
