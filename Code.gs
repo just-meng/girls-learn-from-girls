@@ -1,5 +1,5 @@
 /**
- * Skill exchange — Google Apps Script backend.
+ * girls learn from girls — Google Apps Script backend.
  *
  * Data lives in the Google Sheet this script is attached to, in three tabs
  * (created automatically on first use):
@@ -29,7 +29,7 @@ const MAX_CATEGORIES = 8;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Skill exchange')
+    .setTitle('girls learn from girls')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

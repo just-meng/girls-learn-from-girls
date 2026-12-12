@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<title>Skill exchange</title>
+<title>girls learn from girls</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap">
 <style>
 /* Theme: Okabe Lab A2 (et_psychedelics/dissemination/shared/theme/okabe): white, ink, JetBrains Mono. */
@@ -32,6 +32,12 @@ button{cursor:pointer}
 
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto;padding-block:20px 4px}
 h1{font:800 clamp(24px,4vw,34px)/1.1 var(--font);margin:0;letter-spacing:-.02em;text-wrap:balance}
+.tagline{margin:6px 0 0;color:var(--mut);font-size:14px}
+/* title letters cycle through the category colours. Pale ones are below 3:1 on white, so in light mode
+   each letter gets an ink outline; on the dark background the plain colours are all above 6.8:1. */
+h1 .l{color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) h1 .l{-webkit-text-stroke:0}}
+:root[data-theme="dark"] h1 .l{-webkit-text-stroke:0}
 .me{border:1px solid var(--hair);background:var(--panel);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;font-weight:600;white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;max-width:1100px;margin:10px auto 0;font-size:14px;color:var(--ink)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -85,7 +91,6 @@ dialog p{margin:0}
 .role button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:2px solid var(--c);background:var(--bg);color:var(--ink);font-weight:650;text-align:left}
 .role button .ic{font-size:22px}
 .role button b{margin-left:auto;font:700 22px var(--font)}
-.role.learn button{border-style:dashed}
 .role button[aria-pressed=true]{background:var(--c);color:var(--on-c);border-style:solid}
 .faces{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .faces span{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--hair)}
@@ -123,7 +128,8 @@ textarea{min-height:80px;resize:vertical}
 <body>
 
 <header>
-  <h1>Skill exchange</h1>
+  <div><h1>girls learn from girls</h1>
+    <p class="tagline">A safe space where women, trans, inter and non-binary scientists learn and grow together.</p></div>
   <button class="me" id="meBtn" title="Not you? Switch name" hidden></button>
 </header>
 <div class="legend" aria-label="How to read the bubbles">
@@ -163,6 +169,7 @@ textarea{min-height:80px;resize:vertical}
   <button type="button" class="x" data-close aria-label="Close">×</button>
   <form id="fName" class="dlg" style="padding:0">
     <h2>Who are you?</h2>
+    <p class="small">This space is for women, trans, inter and non-binary people. If that's you, welcome.</p>
     <input id="whoName" name="name" required maxlength="40" placeholder="Your name" aria-label="Your name" autocomplete="given-name">
     <p class="err" id="nameErr" hidden></p>
     <button class="btn">Continue</button>
@@ -187,6 +194,10 @@ textarea{min-height:80px;resize:vertical}
 
 <script>
 (() => {
+// colourful title: one category colour per letter (spaces skipped)
+{ const h = document.querySelector('h1'), t = h.textContent; let i = 0;
+  h.setAttribute('aria-label', t);
+  h.innerHTML = [...t].map(ch => ch === ' ' ? ' ' : `<span class="l" aria-hidden="true" style="--c:var(--cat${i++ % 8})">${ch}</span>`).join(''); }
 const RIPE = { teach: 1, learn: 3 };
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

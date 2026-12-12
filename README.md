@@ -1,4 +1,4 @@
-# Skill exchange
+# girls learn from girls
 
 A tiny self-organised skill-sharing board for the SFB women's retreat. Everyone can add a skill, and with one tap say *I want to learn this* or *I can teach this*. Bubbles grow with demand. A skill with at least 1 teacher and 3 learners glows ✨, ready for a session.
 
@@ -10,7 +10,7 @@ People type a name. On their first visit they also leave an email, which is stor
 
 ## Deploy (once, ~5 min)
 
-1. In Google Drive, create a new Google Sheet, e.g. *Skill exchange*.
+1. In Google Drive, create a new Google Sheet, e.g. *girls learn from girls*.
 2. In the sheet: **Extensions → Apps Script**.
 3. Replace the contents of `Code.gs` with this repo's `Code.gs`.
 4. **+ → HTML**, name it `Index` (exactly), and paste this repo's `Index.html`.
