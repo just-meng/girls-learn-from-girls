@@ -479,7 +479,8 @@ function celebrate(text) {
     if (age >= 1) { cv.remove(); return; }
     g.globalAlpha = Math.min(1, (1 - age) * 4);
     for (const b of bits) {
-      b.vy += 0.14; b.vx *= 0.985;   // slow fall, so the burst lasts its ~5 s b.x += b.vx; b.y += b.vy; b.a += b.va;
+      b.vy += 0.14; b.vx *= 0.985;   // slow fall, so the burst lasts its ~5 s
+      b.x += b.vx; b.y += b.vy; b.a += b.va;
       g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.c; g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.cos(b.a * 2)); g.restore();
     }
     requestAnimationFrame(frame);
