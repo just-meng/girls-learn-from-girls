@@ -5,13 +5,15 @@
  * (created automatically on first use):
  *   people : name | email | joined          (name is the unique key)
  *   skills : id | title | description | categoryId | addedBy | added
- *   links  : skillId | name | role | added  (role = "teach" or "learn")
+ *   links  : skillId | name | role | added  (role = "teach", "learn" or "organize")
  *   categories : id | name | addedBy | added  (order = colour order on the page; max 8)
+ *   notified : skillId | sent            (skills whose "ready for a session" email went out)
  *
  * Skills point at a category by its id, so the organiser can rename a category
  * (edit its name cell) without touching the skills. Never change an id.
  *
- * Emails stay in the sheet: they are never sent to the page.
+ * Emails stay in the sheet: they are never sent to the page. When a skill first becomes ripe
+ * (RIPE below), everyone who signed up gets one email about it, in Bcc.
  */
 
 const SHEETS = {
@@ -19,8 +21,12 @@ const SHEETS = {
   skills: ['id', 'title', 'description', 'categoryId', 'addedBy', 'added'],
   links: ['skillId', 'name', 'role', 'added'],
   categories: ['id', 'name', 'addedBy', 'added'],
+  notified: ['skillId', 'sent'],
 };
-const ROLES = ['teach', 'learn'];
+const ROLES = ['teach', 'learn', 'organize'];
+// A skill is ripe, ready for a session, with this many teachers and learners. Only then can
+// someone sign up to organise it. The page reads it from getState.
+const RIPE = { teach: 1, learn: 3 };
 // Starting categories, written to the categories tab when it is first created.
 // People can add more, up to one per colour on the page. Rename or reorder them in the sheet
 // freely; skills follow the id, so they keep their category.
@@ -41,6 +47,7 @@ function getState() {
   const hit = cache.get('state');
   if (hit) return hit;
   const state = JSON.stringify({
+    ripe: RIPE,
     categories: categories_(),
     people: rows_('people').map(p => String(p.name)),
     skills: rows_('skills').map(s => ({
@@ -80,6 +87,7 @@ function addSkill(name, title, description, role, categoryId) {
   return locked_(() => {
     const who = person_(name);
     role = role_(role);
+    if (role === 'organize') throw new Error('Only a skill that is ready for a session can be organised.');
     title = clean_(title);
     description = String(description || '').trim().slice(0, 400);
     if (!title || title.length > 30) throw new Error('Skill name: up to 30 characters, please.');
@@ -92,6 +100,7 @@ function addSkill(name, title, description, role, categoryId) {
     const has = rows_('links').some(l =>
       String(l.skillId) === String(skill.id) && key_(l.name) === key_(who) && l.role === role);
     if (!has) sheet_('links').appendRow([String(skill.id), safe_(who), role, new Date()]);
+    notifyRipe_(skill.id);
   });
 }
 
@@ -121,7 +130,11 @@ function toggle(name, skillId, role) {
     const link = rows_('links').find(l =>
       String(l.skillId) === String(skillId) && key_(l.name) === key_(who) && l.role === role);
     if (link) sheet_('links').deleteRow(link._row);
-    else sheet_('links').appendRow([String(skillId), safe_(who), role, new Date()]);
+    else {
+      if (role === 'organize' && !ripe_(skillId)) throw new Error('Only a skill that is ready for a session can be organised.');
+      sheet_('links').appendRow([String(skillId), safe_(who), role, new Date()]);
+    }
+    notifyRipe_(skillId);
   });
 }
 
@@ -137,6 +150,47 @@ function removeSkill(name, skillId) {
     // delete bottom-up so row numbers stay valid
     links.map(l => l._row).sort((a, b) => b - a).forEach(r => sheet_('links').deleteRow(r));
     sheet_('skills').deleteRow(skill._row);
+  });
+}
+
+// ---------- ripe ----------
+
+/** Has the skill enough teachers and learners for a session? */
+function ripe_(skillId) {
+  const links = rows_('links').filter(l => String(l.skillId) === String(skillId));
+  return Object.keys(RIPE).every(role => links.filter(l => l.role === role).length >= RIPE[role]);
+}
+
+/**
+ * The first time a skill is ripe, email everyone who signed up (in Bcc, so nobody sees the others'
+ * addresses). Once per skill, even if it drops below and becomes ripe again. A failed send (e.g. the
+ * daily quota) never fails the tap that triggered it; the skill is then not marked, so the next tap
+ * on it tries again.
+ */
+function notifyRipe_(skillId) {
+  if (!ripe_(skillId) || rows_('notified').some(n => String(n.skillId) === String(skillId))) return;
+  const skill = rows_('skills').find(s => String(s.id) === String(skillId));
+  const teachers = rows_('links').filter(l => String(l.skillId) === String(skillId) && l.role === 'teach').map(l => String(l.name));
+  const learners = rows_('links').filter(l => String(l.skillId) === String(skillId) && l.role === 'learn').length;
+  try {
+    mailAll_('"' + skill.title + '" is ready for a session',
+      '"' + skill.title + '" has ' + teachers.join(', ') + ' to teach and ' + learners + ' people who want to learn.\n\n'
+        + 'Want to join, or to organise the session? Open the page and tap the skill:\n' + ScriptApp.getService().getUrl() + '\n');
+    sheet_('notified').appendRow([String(skillId), new Date()]);
+  } catch (e) {
+    console.error('No ripe email for skill ' + skillId + ': ' + e.message);
+  }
+}
+
+/** One email to everyone who signed up, in Bcc so nobody sees the others' addresses. Throws if it cannot go out. */
+function mailAll_(subject, body) {
+  const emails = rows_('people').map(p => String(p.email)).filter(Boolean);
+  if (MailApp.getRemainingDailyQuota() < emails.length + 1) {
+    throw new Error("Google's daily email limit is nearly used up, so not everyone could be emailed. Try again tomorrow.");
+  }
+  MailApp.sendEmail({
+    to: Session.getEffectiveUser().getEmail(),   // the organiser, who deployed the app
+    bcc: emails.join(','), name: 'girls learn from girls', subject, body,
   });
 }
 

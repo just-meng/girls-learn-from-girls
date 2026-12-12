@@ -21,8 +21,16 @@ function makeGas() {
   };
   const cache = new Map();
   let uuid = 0;
+  const mail = { sent: [], quota: 100 };   // tests read mail.sent and may lower mail.quota
   return {
     book,
+    mail,
+    MailApp: {
+      getRemainingDailyQuota: () => mail.quota,
+      sendEmail(m) { mail.sent.push(m); mail.quota -= 1 + m.bcc.split(',').length; },
+    },
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'organiser@x.org' }) },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/x/exec' }) },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ({
         getSheetByName: n => book[n] || null,

@@ -18,6 +18,7 @@ const add = (who, t, d, r) => addSkill(who, t, d, r, catId(CAT[t]));
 const id = t => JSON.parse(getState()).skills.find(s => s.title === t).id;
 add('Anna','Zotero','Managing references for a thesis','teach');
 ['Bea','Chiara','Dana','Eli'].forEach(n => add(n,'Zotero','','learn'));
+toggle('Bea', id('Zotero'), 'organize');
 add('Bea','fMRI preprocessing','fMRIPrep, from raw to analysable','learn');
 ['Chiara','Fatma'].forEach(n => toggle(n, id('fMRI preprocessing'), 'learn'));
 add('Chiara','Python for beginners','','teach'); add('Dana','Python for beginners','','learn');

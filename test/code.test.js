@@ -17,8 +17,8 @@ function server() {
   return { ctx, gas };
 }
 
-// people | "title (category)" | "title:name:role" links | categories (compared only when a case lists them)
-function summary(ctx) {
+// people | "title (category)" | "title:name:role" links | categories, mails (compared only when a case lists them)
+function summary(ctx, gas) {
   const s = JSON.parse(ctx.getState());
   const title = id => s.skills.find(k => k.id === id).title;
   const cat = id => (s.categories.find(c => c.id === id) || { name: '?' }).name;
@@ -27,11 +27,19 @@ function summary(ctx) {
     skills: s.skills.map(k => `${k.title} (${cat(k.categoryId)})`),
     links: s.links.map(l => `${title(l.skillId)}:${l.name}:${l.role}`),
     categories: s.categories.map(c => `${c.id}:${c.name}`),
+    mails: gas.mail.sent.map(m => `${m.subject} -> ${m.to} | ${m.bcc}`),
   };
 }
 
 const anna = ['join', 'Anna', 'anna@x.org'];
 const bea = ['join', 'Bea', 'bea@x.org'];
+// R (skill 00000001) taught by Anna, wanted by Bea, Chiara and Dana: ripe. Eli signed up but is not involved.
+const people = ['Anna', 'Bea', 'Chiara', 'Dana', 'Eli'].map(n => ['join', n, n.toLowerCase() + '@x.org']);
+const ripeR = [...people, ['addSkill', 'Anna', 'R', '', 'teach', 'c2'],
+  ...['Bea', 'Chiara', 'Dana'].map(n => ['toggle', n, '00000001', 'learn'])];
+const R = 'R (Coding)';
+const rLinks = ['R:Anna:teach', 'R:Bea:learn', 'R:Chiara:learn', 'R:Dana:learn'];
+const everyone = 'organiser@x.org | anna@x.org,bea@x.org,chiara@x.org,dana@x.org,eli@x.org';
 
 const CASES = [
   // identity: names are unique keys, case- and space-insensitive
@@ -86,6 +94,23 @@ const CASES = [
     steps: [anna, bea, ['addSkill', 'Anna', 'R', '', 'teach', 'c2'], ['toggle', 'Bea', '00000001', 'learn'], ['removeSkill', 'Anna', '00000001']],
     error: /Others have joined/ },
 
+  // ripe (1 teacher + 3 learners): one email to everyone who signed up, and the skill can be organised
+  { name: 'a skill becoming ripe emails everyone once, even if it ripens again',
+    steps: [...ripeR, ['toggle', 'Dana', '00000001', 'learn'], ['toggle', 'Dana', '00000001', 'learn']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: ['R:Anna:teach', 'R:Bea:learn', 'R:Chiara:learn', 'R:Dana:learn'],
+      mails: ['"R" is ready for a session -> ' + everyone] } },
+  { name: 'a skill one learner short sends no email', steps: ripeR.slice(0, -1),
+    expect: { people: people.map(p => p[1]), skills: [R], links: rLinks.slice(0, -1), mails: [] } },
+  { name: 'out of email quota: the tap still counts, and the next tap sends it',
+    steps: [...ripeR.slice(0, -1), ['quota', 0], ripeR.at(-1), ['quota', 100], ['toggle', 'Eli', '00000001', 'learn']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:learn'],
+      mails: ['"R" is ready for a session -> ' + everyone] } },
+  { name: 'anyone can organise a ripe skill', steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'] } },
+  { name: 'a skill that is not ripe cannot be organised', steps: [...ripeR.slice(0, -1), ['toggle', 'Eli', '00000001', 'organize']],
+    error: /ready for a session/ },
+  { name: 'a new skill cannot be organised', steps: [anna, ['addSkill', 'Anna', 'R', '', 'organize', 'c2']], error: /ready for a session/ },
+
   // text that looks like a formula is stored as text, not executed by Sheets
   { name: 'formula-looking input stays text',
     steps: [anna, ['addSkill', 'Anna', '=HYPERLINK("x")', '', 'learn', 'c2']],
@@ -103,12 +128,13 @@ for (const c of CASES) {
         const i = rows.findIndex(r => r[0] === id);
         if (fn === 'sheetEdit') rows[i][rows[0].indexOf(col)] = value; else rows.splice(i, 1);
         gas.CacheService.getScriptCache().remove('state');     // like the 60 s cache expiring
-      } else ctx[fn](...args);
+      } else if (fn === 'quota') gas.mail.quota = args[0];
+      else ctx[fn](...args);
     }
     if (c.error) assert.throws(() => ctx[last[0]](...last.slice(1)), c.error);
     else {
-      const got = summary(ctx);
-      if (!c.expect.categories) delete got.categories;
+      const got = summary(ctx, gas);
+      for (const k of ['categories', 'mails']) if (!c.expect[k]) delete got[k];
       assert.deepStrictEqual(got, c.expect);
     }
   });
