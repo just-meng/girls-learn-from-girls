@@ -6,7 +6,7 @@ No accounts and no server to run: the page is a **Google Apps Script web app**, 
 
 ## Identity
 
-People type a name. On their first visit they also leave an email, which is stored in the sheet and never shown on the page. Names are unique: if "Katharina" is taken, the second Katharina picks "Katharina S." The browser remembers who you are. On a new device you type your name again. This works on trust: nothing stops someone from typing another person's name.
+People type a name. On their first visit they also leave an email, which is stored in the sheet and never shown on the page. The script uses it for its emails, and sends it to the organisers of the sessions they join, for scheduling. Names are unique: if "Katharina" is taken, the second Katharina picks "Katharina S." The browser remembers who you are. On a new device you type your name again. This works on trust: nothing stops someone from typing another person's name.
 
 ## Deploy (once, ~5 min)
 
@@ -32,9 +32,9 @@ The `sessions` tab holds one row per skill being organised: the ticked steps, th
 
 ## Emails
 
-When a skill first becomes ripe, the script sends one email from your Gmail account: to you, with everyone in the `people` tab in Bcc, so nobody sees the others' addresses. It goes out once per skill, even if someone leaves and the skill ripens again. The `notified` tab records which skills have had theirs; delete a row there to send it again on the next tap. Publishing a session sends the invitation the same way, every time it is published or changed. If Google's daily limit is too low to reach everyone, nothing is published and the organiser sees why.
+When a skill first becomes ripe, the script sends one email from your Gmail account: to you, with everyone in the `people` tab in Bcc, so nobody sees the others' addresses. It goes out once per skill, even if someone leaves and the skill ripens again. The `notified` tab records which skills have had theirs; delete a row there to send it again on the next tap. Whoever signs up to organise a skill gets one email, to the address they signed up with, listing its teachers and learners with their email addresses. Anyone who signs up to teach or learn it later is emailed to its organisers. That is how organisers get addresses for scheduling: the page itself never shows them, because a name is all it takes to sign in. If Google's daily limit leaves no room for the contacts email, the person does not become organiser and sees why; a failed sign-up notice is only logged. Publishing a session sends the invitation the same way as the ripe email, every time it is published or changed. If Google's daily limit is too low to reach everyone, nothing is published and the organiser sees why.
 
-Gmail limits how many recipients a script may email per day: 100 on a personal account, 1500 on Google Workspace (Google's quotas page; check yours). Each ripe email counts once per person signed up. If the quota is too small, the email is skipped, the tap still counts, and the next tap on that skill tries again. Skipped sends are logged under **Executions** in the Apps Script editor.
+Gmail limits how many recipients a script may email per day: 100 on a personal account, 1500 on Google Workspace (Google's quotas page; check yours). Each ripe email and each invitation counts once per person signed up; a contacts email or sign-up notice counts once per organiser. If the quota is too small, the email is skipped, the tap still counts, and the next tap on that skill tries again. Skipped sends are logged under **Executions** in the Apps Script editor.
 
 ## Looking after the data
 

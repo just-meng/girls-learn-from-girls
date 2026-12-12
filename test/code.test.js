@@ -17,7 +17,7 @@ function server() {
   return { ctx, gas };
 }
 
-// people | "title (category)" | "title:name:role" links | categories, mails, sessions, history (compared only when a case lists them)
+// people | "title (category)" | "title:name:role" links | categories, mails, lastMail, sessions, history (compared only when a case lists them)
 function summary(ctx, gas) {
   const s = JSON.parse(ctx.getState());
   const title = id => s.skills.find(k => k.id === id).title;
@@ -27,7 +27,8 @@ function summary(ctx, gas) {
     skills: s.skills.map(k => `${k.title} (${cat(k.categoryId)})`),
     links: s.links.map(l => `${title(l.skillId)}:${l.name}:${l.role}`),
     categories: s.categories.map(c => `${c.id}:${c.name}`),
-    mails: gas.mail.sent.map(m => `${m.subject} -> ${m.to} | ${m.bcc}`),
+    mails: gas.mail.sent.map(m => `${m.subject} -> ${m.to}` + (m.bcc ? ` | ${m.bcc}` : '')),
+    lastMail: (gas.mail.sent.at(-1) || {}).body,
     sessions: s.sessions.map(x => `${title(x.skillId)}:${x.checks.join(',')}:${x.when}:${x.host}:${x.zoom}:${x.published ? 'published' : 'draft'}`),
     history: s.history.map(h => `${title(h.skillId)}:${h.when} taught ${h.taught} organised ${h.organised} learned ${h.learned}`),
   };
@@ -120,6 +121,23 @@ const CASES = [
     expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'] } },
   { name: 'a skill that is not ripe cannot be organised', steps: [...ripeR.slice(0, -1), ['toggle', 'Eli', '00000001', 'organize']],
     error: /ready for a session/ },
+  // organisers get the teachers' and learners' addresses by email, and later sign-ups as they come
+  { name: 'a new organiser is emailed everyone signed up, with addresses', steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'],
+      mails: ['"R" is ready for a session -> ' + everyone, 'Contacts for "R" -> eli@x.org'],
+      lastMail: 'Thank you for organising "R". Here is everyone signed up, to schedule the session with them.\n\nTeaching:\nAnna <anna@x.org>\n\n'
+        + 'Learning:\nBea <bea@x.org>\nChiara <chiara@x.org>\nDana <dana@x.org>\n\nAnyone who signs up later is emailed to you too.\nhttps://script.google.com/macros/s/x/exec\n' } },
+  { name: "a later sign-up emails the other organisers, not the person herself",
+    steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize'], ['toggle', 'Anna', '00000001', 'organize'], ['toggle', 'Eli', '00000001', 'learn']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize', 'R:Anna:organize', 'R:Eli:learn'],
+      mails: ['"R" is ready for a session -> ' + everyone, 'Contacts for "R" -> eli@x.org', 'Contacts for "R" -> anna@x.org',
+        'New sign-up for "R": Eli wants to learn -> anna@x.org'] } },
+  { name: 'if the contacts cannot be emailed, nobody becomes organiser',
+    steps: [...ripeR, ['quota', 0], ['try', 'toggle', 'Eli', '00000001', 'organize']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: rLinks } },
+  { name: 'if the organisers cannot be emailed, the sign-up still counts',
+    steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize'], ['quota', 0], ['toggle', 'Bea', '00000001', 'teach']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: ['R:Anna:teach', 'R:Chiara:learn', 'R:Dana:learn', 'R:Eli:organize', 'R:Bea:teach'] } },
   { name: 'a new skill cannot be organised', steps: [anna, ['addSkill', 'Anna', 'R', '', 'organize', 'c2']], error: /ready for a session/ },
 
   // sessions: organisers tick the checklist, then publish; a past session is inactive until reactivated
@@ -130,14 +148,15 @@ const CASES = [
     const held = ['sheetEdit', 'sessions', '00000001', 'when', '2000-01-01T10:00:00.000Z'];   // the date has passed
     const base = { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'] };
     const ripeMail = '"R" is ready for a session -> ' + everyone;
+    const contacts = 'Contacts for "R" -> eli@x.org';   // Eli becoming organiser
     return [
       { name: 'publishing emails everyone the invitation; an update emails the change',
         steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], ['publish', 'Eli', '00000001', '2099-01-03T10:00:00.000Z', 'Fatma', zoom]],
         expect: { ...base, sessions: [`R:date,format,zoom:2099-01-03T10:00:00.000Z:Fatma:${zoom}:published`],
-          mails: [ripeMail, `Invitation: "R" on 2099-01-02T10:00 -> ${everyone}`, `Changed: "R" on 2099-01-03T10:00 -> ${everyone}`] } },
+          mails: [ripeMail, contacts, `Invitation: "R" on 2099-01-02T10:00 -> ${everyone}`, `Changed: "R" on 2099-01-03T10:00 -> ${everyone}`] } },
       { name: 'if the invitation cannot be emailed, nothing is published',
         steps: [...org, ...tick, ['quota', 0], ['try', 'publish', 'Eli', '00000001', when, 'Fatma', zoom]],
-        expect: { ...base, sessions: ['R:date,format,zoom::::draft'], mails: [ripeMail] } },
+        expect: { ...base, sessions: ['R:date,format,zoom::::draft'], mails: [ripeMail, contacts] } },
       { name: 'unticking takes the item off', steps: [...org, ...tick.slice(0, 2), ['check', 'Eli', '00000001', 'date', false]],
         expect: { ...base, sessions: ['R:format::::draft'] } },
       { name: 'only an organiser can tick', steps: [...org, ['check', 'Bea', '00000001', 'date', true]], error: /Only the organisers/ },
@@ -159,7 +178,7 @@ const CASES = [
       { name: 'reactivating clears the session and everyone; ripening again emails again',
         steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['reactivate', 'Bea', '00000001', 'learn'],
           ['toggle', 'Anna', '00000001', 'teach'], ...['Chiara', 'Dana'].map(n => ['toggle', n, '00000001', 'learn'])],
-        expect: { ...base, links: ['R:Bea:learn', 'R:Anna:teach', 'R:Chiara:learn', 'R:Dana:learn'], sessions: [], mails: [ripeMail, `Invitation: "R" on 2099-01-02T10:00 -> ${everyone}`, ripeMail],
+        expect: { ...base, links: ['R:Bea:learn', 'R:Anna:teach', 'R:Chiara:learn', 'R:Dana:learn'], sessions: [], mails: [ripeMail, contacts, `Invitation: "R" on 2099-01-02T10:00 -> ${everyone}`, ripeMail],
           history: ['R:2000-01-01T10:00:00.000Z taught Anna organised Eli learned Bea,Chiara,Dana'] } },
     ];
   })(),
@@ -191,7 +210,7 @@ for (const c of CASES) {
     if (c.error) assert.throws(() => ctx[last[0]](...last.slice(1)), c.error);
     else {
       const got = summary(ctx, gas);
-      for (const k of ['categories', 'mails', 'sessions', 'history']) if (!c.expect[k]) delete got[k];
+      for (const k of ['categories', 'mails', 'lastMail', 'sessions', 'history']) if (!c.expect[k]) delete got[k];
       assert.deepStrictEqual(got, c.expect);
     }
   });

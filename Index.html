@@ -206,7 +206,7 @@ textarea{min-height:80px;resize:vertical}
   <form id="fEmail" class="dlg" style="padding:0" hidden>
     <h2>Hi <span id="newName"></span>!</h2>
     <input id="whoEmail" name="email" type="email" required placeholder="Your email" aria-label="Your email" autocomplete="email">
-    <p class="small">Only the organiser sees it. Next time, your name is enough.</p>
+    <p class="small">Your email is never shown on the page. We email you when a skill is ready for a session, and the organisers of a session you join get it to schedule with you. Next time, your name is enough.</p>
     <p class="err" id="emailErr" hidden></p>
     <button class="btn">Join</button>
   </form>
@@ -496,6 +496,7 @@ function history(s) {
 function organiserView(s) {
   return `${names('Teaching', s.teach)}${names('Learning', s.learn)}${s.organize.length > 1 ? names('Organising with you', s.organize.filter(n => key(n) !== key(me))) : ''}
     ${s.upcoming ? `<p class="when">📅 ${esc(when(s.session.when))} · hosted by ${esc(s.session.host)} · <a href="${esc(s.session.zoom)}" target="_blank" rel="noopener">Join on Zoom</a></p>` : ''}
+    <p class="small">📧 The teachers' and learners' email addresses were sent to you by email. Anyone who signs up later is emailed to you too.</p>
     ${plan(s)}
     <button class="lnk" data-role="organize">Step down as organiser</button>`;
 }

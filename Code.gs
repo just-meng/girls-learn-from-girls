@@ -16,7 +16,8 @@
  * Skills point at a category by its id, so the organiser can rename a category
  * (edit its name cell) without touching the skills. Never change an id.
  *
- * Emails stay in the sheet: they are never sent to the page. When a skill first becomes ripe
+ * Emails stay in the sheet: they are never sent to the page. Organisers get the addresses of a skill's
+ * teachers and learners by email, to schedule the session. When a skill first becomes ripe
  * (RIPE below), everyone who signed up gets one email about it, in Bcc. Publishing a session
  * emails everyone the invitation the same way.
  */
@@ -148,6 +149,7 @@ function toggle(name, skillId, role) {
     if (link) sheet_('links').deleteRow(link._row);
     else {
       if (role === 'organize' && !ripe_(skillId)) throw new Error('Only a skill that is ready for a session can be organised.');
+      if (role === 'organize') sendContacts_(who, skillId);   // first, so a failed email leaves no half-made organiser
       signUp_(who, skillId, role);
     }
     notifyRipe_(skillId);
@@ -281,7 +283,43 @@ function signUp_(who, skillId, role) {
   const drop = mine.find(l => l.role === other);
   if (drop) sheet_('links').deleteRow(drop._row);
   sheet_('links').appendRow([String(skillId), safe_(who), role, new Date()]);
+  if (role !== 'organize') tellOrganisers_(who, skillId, role);
 }
+
+// ---------- organisers' contacts ----------
+// Organisers schedule the session with the teachers and learners, so they get their email addresses,
+// by email to the address the organiser signed up with. The page never shows them: names are
+// all it takes to sign in, so anything on the page is readable by anyone.
+
+/** Email a new organiser everyone signed up to teach or learn, with their addresses. Throws if it cannot go out. */
+function sendContacts_(who, skillId) {
+  const skill = rows_('skills').find(k => String(k.id) === String(skillId));
+  const links = rows_('links').filter(l => String(l.skillId) === String(skillId));
+  const list = role => links.filter(l => l.role === role).map(l => String(l.name) + ' <' + emailOf_(l.name) + '>').join('\n') || '–';
+  mailTo_([emailOf_(who)], 'Contacts for "' + skill.title + '"',
+    'Thank you for organising "' + skill.title + '". Here is everyone signed up, to schedule the session with them.\n\n'
+      + 'Teaching:\n' + list('teach') + '\n\nLearning:\n' + list('learn') + '\n\n'
+      + 'Anyone who signs up later is emailed to you too.\n' + ScriptApp.getService().getUrl() + '\n');
+}
+
+/**
+ * Tell the skill's organisers (except the person themselves) about a new teacher or learner. A failed
+ * email never fails the sign-up; it is logged under Executions.
+ */
+function tellOrganisers_(who, skillId, role) {
+  const organisers = rows_('links').filter(l => String(l.skillId) === String(skillId) && l.role === 'organize' && key_(l.name) !== key_(who));
+  if (!organisers.length) return;
+  const skill = rows_('skills').find(k => String(k.id) === String(skillId));
+  const what = role === 'teach' ? 'can teach' : 'wants to learn';
+  try {
+    mailTo_(organisers.map(l => emailOf_(l.name)), 'New sign-up for "' + skill.title + '": ' + who + ' ' + what,
+      who + ' <' + emailOf_(who) + '> ' + what + ' "' + skill.title + '".\n\n' + ScriptApp.getService().getUrl() + '\n');
+  } catch (e) {
+    console.error('Organisers of skill ' + skillId + ' not told about ' + who + ': ' + e.message);
+  }
+}
+
+const emailOf_ = name => String((findPerson_(name) || {}).email || '');
 
 // ---------- ripe ----------
 
@@ -310,6 +348,12 @@ function notifyRipe_(skillId) {
   } catch (e) {
     console.error('No ripe email for skill ' + skillId + ': ' + e.message);
   }
+}
+
+/** One email to these addresses (they see each other). Throws if it cannot go out. */
+function mailTo_(emails, subject, body) {
+  if (MailApp.getRemainingDailyQuota() < emails.length) throw new Error("Google's daily email limit is used up, so the email could not be sent. Try again tomorrow.");
+  MailApp.sendEmail({ to: emails.join(','), name: 'girls learn from girls', subject, body });
 }
 
 /** One email to everyone who signed up, in Bcc so nobody sees the others' addresses. Throws if it cannot go out. */
