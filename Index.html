@@ -233,7 +233,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const key = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-let S = null;          // board from the server: {people, skills, links}
+let S = null;          // board from the server (getState in Code.gs): {ripe, categories, people, skills, links, sessions, history}
 let me = '';           // my name (the unique key)
 let openId = null;     // skill shown in the dialog
 let pending = null;    // action waiting for identity

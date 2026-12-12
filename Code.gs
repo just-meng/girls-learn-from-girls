@@ -1,7 +1,7 @@
 /**
  * girls learn from girls — Google Apps Script backend.
  *
- * Data lives in the Google Sheet this script is attached to, in three tabs
+ * Data lives in the Google Sheet this script is attached to, in these tabs
  * (created automatically on first use):
  *   people : name | email | joined | ready | published | mine   (name and email are both unique; people
  *            sign in with their email, the page shows the name. ready/published/mine = which emails
@@ -55,7 +55,7 @@ function doGet() {
 
 // ---------- reads ----------
 
-/** Whole board as a JSON string (names, skills, links — no emails). */
+/** Whole board as a JSON string: ripe rule, categories, names, skills, links, sessions, history. Never emails. */
 function getState() {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('state');

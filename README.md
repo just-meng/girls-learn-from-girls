@@ -6,7 +6,7 @@ No passwords and no server to run: the page is a **Google Apps Script web app**,
 
 ## Identity
 
-People sign in with their email. On their first visit they also pick a name, which is what the page shows, and which emails they want: when a skill is ready for a session, when a session is published (both ticked by default), and optionally only for skills they teach, learn or organise. The 👤 button changes these later, or signs out. Emails are stored in the sheet and never shown on the page; the organisers of a session get the addresses of its teachers and learners by email, for scheduling. Names are unique: if "Katharina" is taken, the second Katharina picks "Katharina S." The browser remembers who you are. This works on trust: there is no password, so anyone who knows someone's email could sign in as them.
+People sign in with their email. On their first visit they also pick a name, which is what the page shows, and which emails they want: when a skill is ready for a session, when a session is published (both ticked by default), and optionally only for skills they teach, learn or organise. The 👤 button changes these later, or signs out. Emails are stored in the sheet and never shown on the page; the organisers of a session get the addresses of its teachers and learners by email, for scheduling. Names are unique: if "Katharina" is taken, the second Katharina picks "Katharina S." The browser remembers who you are. This works on trust, and less safely than it looks: the server only checks the name a request comes with, and names are public on the page, so someone who opens the browser's developer tools can act as anyone. Share the link only with people you trust until sign-in is verified.
 
 ## Deploy (once, ~5 min)
 

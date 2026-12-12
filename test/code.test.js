@@ -1,4 +1,4 @@
-// Run: node --test test/
+// Run: node --test test/*.test.js
 // Each case replays a sequence of server calls on a fresh, empty sheet,
 // then compares a compact summary of the board (or the error of the last call).
 const test = require('node:test');
