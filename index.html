@@ -116,15 +116,13 @@ dialog p{margin:0}
 /* organiser panel: checklist, date + Zoom, publish */
 .plan{border-radius:16px;padding:14px;background:var(--panel);display:grid;gap:10px}
 .plan h3{margin:0;font:700 16px/1.3 var(--font)}
-.cheer{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:20;pointer-events:none;
-  max-width:min(360px,calc(100vw - 48px));padding:18px 24px;border-radius:22px;text-align:center;
-  font:800 20px/1.3 var(--font);background:var(--task);color:var(--on-task);box-shadow:0 16px 48px rgba(0,0,0,.35);
-  animation:cheer 5.2s ease-out forwards}
-.cheer.banner{position:static;transform:none;margin:16px 16px 0;max-width:none;font-size:18px;overflow:hidden;animation:cheerBanner 5.2s ease-out forwards}
-@keyframes cheerBanner{0%{opacity:0;transform:scale(.9)}6%{opacity:1;transform:scale(1.03)}10%{transform:none}86%{opacity:1;max-height:200px}
-  100%{opacity:0;max-height:0;margin-top:0;padding-block:0}}
-@keyframes cheer{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}6%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}
-  10%{transform:translate(-50%,-50%) scale(1)}88%{opacity:1}100%{opacity:0}}
+/* Every message (thanks, welcome, errors, the cheer): one violet box above the open dialog, apart from it,
+   or at the top of the screen. say() places it. */
+.msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:40;pointer-events:none;margin:0;
+  width:max-content;max-width:min(440px,calc(100vw - 32px));padding:12px 20px;border-radius:18px;text-align:center;
+  font:700 16px/1.35 var(--font);background:var(--task);color:var(--on-task);box-shadow:0 12px 36px rgba(0,0,0,.3);
+  animation:msg var(--ms,3000ms) ease-out forwards}
+@keyframes msg{0%{opacity:0;translate:0 -8px}6%{opacity:1;translate:0 0}90%{opacity:1}100%{opacity:0}}
 .confetti{position:fixed;inset:0;width:100vw;height:100vh;z-index:19;pointer-events:none}
 .plan ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .plan li label{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}
@@ -162,7 +160,6 @@ textarea{min-height:80px;resize:vertical}
 .prefs input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--ink)}
 .small{font-size:13px;color:var(--mut)}
 
-#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:9;max-width:calc(100vw - 120px)}
 @media (prefers-reduced-motion:reduce){*:not(.ripe):not(.lr),*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -293,7 +290,6 @@ textarea{min-height:80px;resize:vertical}
   </form>
 </div></dialog>
 
-<div id="toast" role="status" hidden></div>
 
 <script>
 (() => {
@@ -325,8 +321,32 @@ const api = (fn, ...args) => window.google && google.script && google.script.run
   : fetch(SERVER, { method: 'POST', body: JSON.stringify({ fn, args }), credentials: 'omit' })
     .then(r => r.json()).then(r => { if (!r.ok) throw new Error(r.error); return r.result; });
 
-let tt;
-function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, 2800); }
+const toast = t => say(t);
+// One kind of message for everything. Inside the topmost open dialog (a modal dialog would otherwise cover
+// it), but placed above the dialog's box, apart from it; where there is no room, the dialog makes some.
+const topDialog = () => ['#dCoc', '#dPart', '#dWho', '#dAdd', '#dSkill'].map(s => $(s)).find(d => d && d.open);
+let msgTimer, shown = null;   // shown: {m, d}, the message on screen and its dialog
+function say(text, ms = 3000) {
+  document.querySelectorAll('.msg').forEach(e => e.remove()); clearTimeout(msgTimer); unroom();
+  const d = topDialog(), m = document.createElement('p');
+  m.className = 'msg'; m.setAttribute('role', 'status'); m.textContent = text; m.style.setProperty('--ms', ms + 'ms');
+  (d || document.body).appendChild(m);
+  shown = { m, d }; placeMsg();
+  requestAnimationFrame(placeMsg);   // again once the tap's redraw has resized the dialog
+  msgTimer = setTimeout(() => { m.remove(); unroom(); shown = null; }, ms);
+}
+// Above the dialog's box, 12 px apart; called again whenever the dialog redraws (render) or resizes.
+function placeMsg() {
+  if (!shown || !shown.d || !shown.d.open) return;
+  const { m, d } = shown, gap = 12, h = m.offsetHeight;
+  unroom();
+  for (let k = 1; k <= 3 && d.getBoundingClientRect().top < h + 2 * gap; k++) {   // no room: the dialog gets shorter (a centred one moves half as much)
+    d.style.maxHeight = `calc(100% - ${k * (h + 3 * gap)}px)`; d.dataset.room = '1';
+  }
+  m.style.top = Math.max(gap, d.getBoundingClientRect().top - gap - h) + 'px';
+}
+new ResizeObserver(() => placeMsg()).observe($('#skillBody'));
+function unroom() { document.querySelectorAll('dialog[data-room]').forEach(d => { d.style.maxHeight = ''; delete d.dataset.room; }); }
 const msg = e => (e && e.message ? e.message : String(e)).replace(/^Exception:\s*/, '');
 
 // ---------- data ----------
@@ -532,6 +552,7 @@ function render() {
   renderLegend();
   renderField();
   if (openId) renderSkill();
+  placeMsg();
 }
 
 function renderTask(id) {
@@ -578,7 +599,7 @@ function renderSkill() {
 
 // ---------- skill dialog ----------
 function openSkill(id) { openId = id; renderSkill(); if (!$('#dSkill').open) $('#dSkill').showModal(); }
-$('#dSkill').addEventListener('close', () => { openId = null; draft = null; $('#dSkill').querySelectorAll('.cheer, .confetti').forEach(e => e.remove()); });
+$('#dSkill').addEventListener('close', () => { openId = null; draft = null; $('#dSkill').querySelectorAll('.msg, .confetti').forEach(e => e.remove()); });
 
 // ---------- organiser panel ----------
 // Shown once, at random, to someone who has just signed up to organise.
@@ -599,16 +620,8 @@ const localInput = iso => { if (!iso) return ''; const d = new Date(iso); d.setM
 // A short pop-up with confetti in the category colours. Inside the open dialog, because a modal
 // dialog sits in the top layer, above anything else on the page. Reduced motion: the message only.
 function celebrate(text) {
-  const host = $('#dSkill').open ? $('#dSkill') : document.body;
-  const msg = document.createElement('p');
-  msg.className = 'cheer'; msg.setAttribute('role', 'status'); msg.textContent = text;
-  // in the open dialog: a banner at its top, pushing the content down instead of covering it
-  if ($('#dSkill').open) {
-    msg.classList.add('banner'); $('#dSkill').insertBefore(msg, $('#skillBody'));
-    requestAnimationFrame(() => msg.scrollIntoView({ block: 'nearest' }));   // after the redraw, which may scroll to the tapped button
-  }
-  else host.appendChild(msg);
-  setTimeout(() => msg.remove(), 5400);
+  say(text, 5200);
+  const host = topDialog() || document.body;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const cv = document.createElement('canvas'), W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1;
   cv.className = 'confetti'; cv.width = W * dpr; cv.height = H * dpr; host.appendChild(cv);
@@ -712,7 +725,7 @@ function toggleRole(id, role) {
       const i = S.links.findIndex(l => l.skillId === id && l.role === role && key(l.name) === key(me));
       if (i >= 0) S.links.splice(i, 1); else signUp(id, role);
     }).then(ok => {   // the server refused (e.g. the contacts email could not go out): take the cheer back; the error shows
-      if (!ok && claiming) document.querySelectorAll('.cheer, .confetti').forEach(e => e.remove());
+      if (!ok && claiming) document.querySelectorAll('.msg, .confetti').forEach(e => e.remove());
     });
     pop(id);
   });
