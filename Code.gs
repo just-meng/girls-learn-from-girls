@@ -52,8 +52,8 @@ const SHEETS = {
   keys: ['key', 'email', 'created'],
 };
 const ROLES = ['teach', 'learn', 'organize'];
-// A skill is ripe, ready for a session, with this many teachers and learners. Only then can
-// someone sign up to organise it. The page reads it from getState.
+// A skill is ripe, ready for a session, with this many teachers and learners: its bubble hops and it
+// is news in the morning email. (Anyone can organise a skill at any time.) The page reads it from getState.
 const RIPE = { teach: 1, learn: 3 };
 // The organisers' checklist; all ticked unlocks Publish. The page words them. Who hosts on the
 // day is a field of its own: it may be someone other than the organisers. There is no invite
@@ -295,7 +295,6 @@ function addSkill(key, title, description, role, categoryId) {
   return locked_(key, () => {
     const who = me_(key);
     role = role_(role);
-    if (role === 'organize') throw new Error('Only a skill that is ready for a session can be organised.');
     title = clean_(title);
     description = String(description || '').trim().slice(0, 400);
     if (!title || title.length > 30) throw new Error('Skill name: up to 30 characters, please.');
@@ -339,8 +338,6 @@ function toggle(key, skillId, role) {
       String(l.skillId) === String(skillId) && key_(l.name) === key_(who) && l.role === role);
     if (link) sheet_('links').deleteRow(link._row);
     else {
-      if (role === 'organize' && !ripe_(skillId)) throw new Error('Only a skill that is ready for a session can be organised.');
-      if (role === 'organize') sendContacts_(who, skillId);   // first, so a failed email leaves no half-made organiser
       signUp_(who, skillId, role);
     }
     notifyRipe_(skillId);
@@ -518,6 +515,7 @@ function signUp_(who, skillId, role) {
   if (mine.some(l => l.role === role)) return;
   const other = { teach: 'learn', learn: 'teach' }[role];
   const drop = mine.find(l => l.role === other);
+  if (role === 'organize') sendContacts_(who, skillId);   // first, so a failed email leaves no half-made organiser
   if (drop) sheet_('links').deleteRow(drop._row);
   sheet_('links').appendRow([String(skillId), safe_(who), role, new Date()]);
   if (role !== 'organize') tellOrganisers_(who, skillId, role);
