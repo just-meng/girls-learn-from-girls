@@ -373,20 +373,29 @@ let firstPaint = true;
 function renderField() {
   const field = $('#field');
   const sk = skills().sort((a, b) => a.past - b.past || b.n - a.n || b.teach.length - a.teach.length || a.title.localeCompare(b.title));
-  // the admin's tasks come first, at a fixed large size (members only: visitors get none)
-  const list = [...(S.tasks || []).map(t => ({ ...t, task: true, id: 'task:' + t.id })), ...sk];
+  // the admin's tasks: large stars in a row from the top left, the skills packed below (members only: visitors get none)
+  const tasks = (S.tasks || []).map(t => ({ ...t, task: true, id: 'task:' + t.id }));
+  const list = [...tasks, ...sk];
   $('#fieldState').hidden = list.length > 0;
   $('#fieldState').textContent = 'Nothing here yet. Tap + to add the first skill.';
   const W = field.clientWidth;
-  const rs = [...list.filter(s => s.task).map(() => Math.min(W * 0.2, 130)), ...radii(sk, W)];
-  const ps = pack(list.map((s, i) => ({ id: s.id, r: rs[i] })), W);
   const margin = 24;
+  const R = Math.min(2 * Math.min(W * 0.2, 130), W / 2 - 8);   // star radius: twice the largest bubble, within the width
+  const stars = tasks.map((t, i) => { const perRow = Math.max(1, Math.floor(W / (2 * R + 16))), c = i % perRow, row = Math.floor(i / perRow);
+    return { left: c * (2 * R + 16), top: row * 2 * R * 0.905, r: R }; });
+  // a star's lowest points are at 90.5% of its box, so the next row (or the skills) can start there
+  const starsH = tasks.length ? Math.ceil(tasks.length / Math.max(1, Math.floor(W / (2 * R + 16)))) * (2 * R * 0.905) : 0;
+  const rs = radii(sk, W);
+  const ps = pack(sk.map((s, i) => ({ id: s.id, r: rs[i] })), W);
   const top = Math.min(0, ...ps.map(p => p.y - p.r)), bottom = Math.max(0, ...ps.map(p => p.y + p.r));
-  field.style.height = list.length ? (bottom - top + 2 * margin) + 'px' : '';
+  field.style.height = list.length ? (starsH + bottom - top + 2 * margin) + 'px' : '';
+  // where each item goes, in the field's own pixels
+  const place = (s, i) => s.task ? stars[i]
+    : (p => ({ left: W / 2 + p.x - p.r, top: starsH + p.y - top + margin - p.r, r: p.r }))(ps[i - tasks.length]);
 
   const seen = new Set();
   list.forEach((s, i) => {
-    const p = ps[i], r = p.r;
+    const p = place(s, i), r = p.r;
     let el = els.get(s.id);
     if (!el) {
       el = document.createElement('button');
@@ -421,7 +430,7 @@ function renderField() {
     el.style.setProperty('--r', r + 'px');
     Object.assign(el.style, {
       width: 2 * r + 'px', height: 2 * r + 'px',
-      left: (W / 2 + p.x - r) + 'px', top: (p.y - top + margin - r) + 'px',
+      left: p.left + 'px', top: p.top + 'px',
       fontSize: fontFor(s.title, s.task ? r * 0.42 : r).toFixed(1) + 'px',   // a star's middle is about half its radius
     });
   });
