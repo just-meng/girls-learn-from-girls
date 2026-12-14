@@ -66,7 +66,9 @@ h1 .l{color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fil
 .b.has{background:var(--c);color:var(--on-c)}
 .b.none{background:color-mix(in srgb,var(--c) 22%,var(--bg));border:2px dashed var(--c);color:var(--ink)}
 /* ripe = the bubble hops every 2.4 s (a design choice: runs even with reduced motion) */
-.b.task{background:var(--task);color:var(--on-task);border:3px solid var(--ink);box-shadow:0 0 0 5px color-mix(in srgb,var(--task) 28%,transparent)}
+.b.task{background:var(--task);color:var(--on-task);border:0;border-radius:0;box-shadow:none;padding:0 calc(var(--r) * .62);   /* a star, so it cannot pass for a skill */
+  clip-path:polygon(50% 0%,61.2% 34.5%,97.6% 34.5%,68.2% 55.9%,79.4% 90.5%,50% 69.1%,20.6% 90.5%,31.8% 55.9%,2.4% 34.5%,38.8% 34.5%)}
+.b.task .t{margin-top:12%}
 .role.task button[aria-pressed=true]{background:var(--task);color:var(--on-task)}
 .b.ripe{animation:hop 2.4s ease-in-out var(--hop-delay,0s) infinite}
 @keyframes hop{0%,55%,100%{transform:none}65%{transform:translateY(-22%) scale(1.03,.97)}75%{transform:translateY(0) scale(1.06,.92)}82%{transform:translateY(-8%)}90%{transform:none}}
@@ -392,7 +394,7 @@ function renderField() {
     if (s.task) {
       el.className = 'b task ripe';
       el.style.setProperty('--hop-delay', (i * 0.7) + 's');
-      const html = `<span class="t">⭐ ${esc(s.title)}</span><span class="c">🙌 ${s.helpers.length}</span>`;
+      const html = `<span class="t">${esc(s.title)}</span><span class="c">🙌 ${s.helpers.length}</span>`;
       if (el.innerHTML !== html) el.innerHTML = html;
       el.setAttribute('aria-label', `Help wanted: ${s.title}, ${s.helpers.length} helping`);
     } else {
@@ -416,7 +418,7 @@ function renderField() {
     Object.assign(el.style, {
       width: 2 * r + 'px', height: 2 * r + 'px',
       left: (W / 2 + p.x - r) + 'px', top: (p.y - top + margin - r) + 'px',
-      fontSize: fontFor(s.title, r).toFixed(1) + 'px',
+      fontSize: fontFor(s.title, s.task ? r * 0.42 : r).toFixed(1) + 'px',   // a star's middle is about half its radius
     });
   });
   for (const [id, el] of els) if (!seen.has(id)) { el.remove(); els.delete(id); }
