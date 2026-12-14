@@ -71,7 +71,7 @@ if (artifact) {
   // The artifact host supplies doctype/html/head/body; the page starts with its title.
   html = html.replace(/<!DOCTYPE html>\s*/i, '').replace(/<\/?html[^>]*>\s*/g, '').replace(/<\/?head>\s*/g, '')
     .replace(/<\/?body>\s*/g, '').replace(/<base[^>]*>\s*/, '').replace(/<meta charset[^>]*>\s*/, '').replace(/<title>[^<]*<\/title>\s*/, '');
-  out = ['<title>girls learn from girls</title>', '<meta name="claude:viewport-fit-sides" content="cover">', mock, html].join('\n');
+  out = ['<title>girls* learn from girls*</title>', '<meta name="claude:viewport-fit-sides" content="cover">', mock, html].join('\n');
 } else {
   // Apps Script adds the viewport tag itself (doGet → addMetaTag); the preview must add its own.
   out = html.replace('<head>', '<head>\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' + mock);

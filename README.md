@@ -1,4 +1,4 @@
-# girls learn from girls
+# girls\* learn from girls\*
 
 A safe space where women, trans, inter and non-binary scientists learn and grow together: a tiny self-organised skill-sharing board, first made for the SFB women's retreat. Everyone can add a skill, and with one tap say *I want to learn this* or *I can teach this*. Bubbles grow with demand. A skill with at least 1 teacher and 3 learners hops, ready for a session. Then a third option appears on it, *I will organise the session*, and everyone who wants to hear about it gets an email (see [Emails](#emails)). Organisers plan the session, publish it, and after it has happened the skill turns grey until someone reactivates it.
 
@@ -10,7 +10,7 @@ People sign in with their email. On their first visit they also pick a name, whi
 
 ## Deploy (once, ~5 min)
 
-1. In Google Drive, create a new Google Sheet, e.g. *girls learn from girls*.
+1. In Google Drive, create a new Google Sheet, e.g. *girls\* learn from girls\**.
 2. In the sheet: **Extensions → Apps Script**.
 3. Replace the contents of `Code.gs` with this repo's `Code.gs`.
 4. **+ → HTML**, name it `Index` (exactly), and paste this repo's `Index.html`.
@@ -32,7 +32,7 @@ The `sessions` tab holds one row per skill being organised: the ticked steps, th
 
 ## Emails
 
-All emails go out from the Google account that deployed the script (*Execute as: Me*), so replies come to you. The sender name shows as *girls learn from girls*.
+All emails go out from the Google account that deployed the script (*Execute as: Me*), so replies come to you. The sender name shows as *girls\* learn from girls\**.
 
 | Email | Goes to | When |
 |---|---|---|

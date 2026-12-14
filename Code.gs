@@ -1,5 +1,5 @@
 /**
- * girls learn from girls — Google Apps Script backend.
+ * girls* learn from girls* — Google Apps Script backend.
  *
  * Data lives in the Google Sheet this script is attached to, in these tabs
  * (created automatically on first use):
@@ -51,7 +51,7 @@ const PREF_DEFAULTS = { ready: true, published: true, mine: false };
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('girls learn from girls')
+    .setTitle('girls* learn from girls*')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -380,7 +380,7 @@ function notifyRipe_(skillId) {
 /** One email to these addresses (they see each other). Throws if it cannot go out. */
 function mailTo_(emails, subject, body) {
   if (MailApp.getRemainingDailyQuota() < emails.length) throw new Error("Google's daily email limit is used up, so the email could not be sent. Try again tomorrow.");
-  MailApp.sendEmail({ to: emails.join(','), name: 'girls learn from girls', subject, body });
+  MailApp.sendEmail({ to: emails.join(','), name: 'girls* learn from girls*', subject, body });
 }
 
 /**
@@ -409,7 +409,7 @@ function mailAll_(emails, subject, body) {
   }
   MailApp.sendEmail({
     to: Session.getEffectiveUser().getEmail(),   // the organiser, who deployed the app
-    bcc: emails.join(','), name: 'girls learn from girls', subject, body,
+    bcc: emails.join(','), name: 'girls* learn from girls*', subject, body,
   });
 }
 
