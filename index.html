@@ -14,7 +14,7 @@
   --font:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
   /* 8 category colours, in the order of the sheet's categories tab (max 8 categories).
      Palette: ColorBrewer Set2 ("Soft", chosen 2026-12-11). --on-* = text on the fill (higher WCAG contrast of white/ink). */
-  --task:#5b3cc4;--on-task:#fff;   /* the admin's help-wanted bubbles: deliberately not a category colour */
+  --task:#f2b705;--on-task:#1d1f2b;   /* the admin's task stars and every message: gold, a stronger tone than any pastel category colour */
   --cat0:#66c2a5;--on-cat0:#1d1f2b;--cat1:#fc8d62;--on-cat1:#1d1f2b;--cat2:#8da0cb;--on-cat2:#1d1f2b;--cat3:#e78ac3;--on-cat3:#1d1f2b;
   --cat4:#a6d854;--on-cat4:#1d1f2b;--cat5:#ffd92f;--on-cat5:#1d1f2b;--cat6:#e5c494;--on-cat6:#1d1f2b;--cat7:#b3b3b3;--on-cat7:#1d1f2b;
   --catx:#666666;--on-catx:#fff;      /* category not in the list → grey "Other" */
@@ -116,7 +116,7 @@ dialog p{margin:0}
 /* organiser panel: checklist, date + Zoom, publish */
 .plan{border-radius:16px;padding:14px;background:var(--panel);display:grid;gap:10px}
 .plan h3{margin:0;font:700 16px/1.3 var(--font)}
-/* Every message (thanks, welcome, errors, the cheer): one violet box above the open dialog, apart from it,
+/* Every message (thanks, welcome, errors, the cheer): one gold box above the open dialog, apart from it,
    or at the top of the screen. say() places it. */
 .msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:40;pointer-events:none;margin:0;
   width:max-content;max-width:min(440px,calc(100vw - 32px));padding:12px 20px;border-radius:18px;text-align:center;
