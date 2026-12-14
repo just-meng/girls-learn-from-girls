@@ -221,11 +221,14 @@ textarea{min-height:80px;resize:vertical}
     <input id="askMember" type="email" placeholder="A member's email" aria-label="A member's email">
     <div class="prefs"><label><input type="checkbox" id="noOne">I don't know anyone yet</label></div>
     <textarea id="askIntro" rows="2" maxlength="300" placeholder="One line about yourself, for the admin" aria-label="One line about yourself" hidden></textarea>
-    <p class="small" id="askDone" hidden></p>
     <p class="err" id="askErr" hidden></p>
     <button class="btn">Ask for approval</button>
     <button type="button" class="lnk" data-signout>Not you? Sign out</button>
   </form>
+  <div id="fAsked" class="dlg" style="padding:0" hidden>
+    <h2>Request sent</h2>
+    <p id="askedText"></p>
+  </div>
   <form id="fJoin" class="dlg" style="padding:0" hidden>
     <h2>Welcome! You're new here.</h2>
     <label class="field">Your name, as others see it (a nickname is fine)<input id="whoName" name="name" required maxlength="40" autocomplete="given-name"></label>
@@ -697,15 +700,15 @@ document.querySelectorAll('[data-prefs]').forEach(f => f.innerHTML = '<legend>In
   + PREFS.map(([k, label]) => `<label><input type="checkbox" data-pref="${k}">${label}</label>`).join(''));
 const readPrefs = form => PREFS.map(([k]) => form.querySelector(`[data-pref="${k}"]`).checked);
 function whoStep(step) {
-  ['fSignIn', 'fSent', 'fPending', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).hidden = id !== step);
+  ['fSignIn', 'fSent', 'fPending', 'fAsked', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).hidden = id !== step);
   $('#' + step).querySelectorAll('.err').forEach(e => e.hidden = true);
   if (step === 'fJoin') PREFS.forEach(([k]) => $(`#fJoin [data-pref="${k}"]`).checked = !!(S && S.prefDefaults[k]));
-  const f = { fSignIn: '#whoEmail', fSent: '#tryAgain', fPending: '#askMember', fJoin: '#whoName', fPrefs: '#fPrefs button' }[step]; $(f).focus();
+  const f = { fSignIn: '#whoEmail', fSent: '#tryAgain', fPending: '#askMember', fAsked: '#dWho .x', fJoin: '#whoName', fPrefs: '#fPrefs button' }[step]; $(f).focus();
 }
 const fail = (id, err) => { $(id).textContent = msg(err); $(id).hidden = false; };
 function openWho() {
   ['fSignIn', 'fPending', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).reset());
-  $('#askIntro').hidden = true; $('#askDone').hidden = true;
+  $('#askIntro').hidden = true;
   if (!$('#dWho').open) $('#dWho').showModal();
   if (!me) { whoStep({ join: 'fJoin', pending: 'fPending' }[S && S.access] || 'fSignIn'); return; }
   $('#prefName').textContent = me; whoStep('fPrefs');
@@ -763,9 +766,10 @@ $('#fPending').addEventListener('submit', e => {
   btn.disabled = true; $('#askErr').hidden = true;
   api('askApproval', myKey, member, noOne ? $('#askIntro').value : '').then(() => {
     btn.disabled = false;
-    $('#askDone').textContent = noOne ? '✓ Sent to the admin. You will get an email once you are approved.'
+    // its own view, replacing the form: plain to read, closed with ×
+    $('#askedText').textContent = noOne ? '✓ Sent to the admin. You will get an email once you are approved.'
       : `✓ If ${member} is registered, they'll get your request. You will get an email once you are approved.`;
-    $('#askDone').hidden = false; $('#askMember').value = '';
+    whoStep('fAsked');
   }).catch(err => { btn.disabled = false; fail('#askErr', err); });
 });
 $('#fPrefs').addEventListener('submit', e => {
