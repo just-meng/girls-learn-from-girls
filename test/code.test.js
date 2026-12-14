@@ -448,3 +448,10 @@ test('emails never reach the page', () => {
   assert.strictEqual(gas.book.people.rows[1][1], 'anna@x.org'); // but they are in the sheet
 });
 
+// A stray `//` once swallowed the rest of a line and broke the whole page; the server tests cannot see that.
+test("the page's script parses", () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'Index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  assert.ok(scripts.length > 0);
+  for (const src of scripts) assert.doesNotThrow(() => new vm.Script(src));
+});
