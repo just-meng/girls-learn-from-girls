@@ -340,14 +340,16 @@ function radii(list, W) {
 // Simple relaxation packing: pull towards the centre, push overlapping circles apart,
 // keep inside the field's width. Positions persist per skill so a vote nudges, not reshuffles.
 const pos = {};
-function pack(items, W) {
+// fixed: circles that never move (the task stars), which bubbles are pushed off; minY: nothing goes above it
+function pack(items, W, fixed = [], minY = -Infinity) {
   const gap = 44, half = W / 2;
   const ps = items.map((it, i) => {
     const p = pos[it.id], a = i * 2.39996, d = 40 * Math.sqrt(i);
     return { id: it.id, r: it.r, x: p ? p.x : Math.cos(a) * d * 1.5, y: p ? p.y : Math.sin(a) * d };
   });
-  for (let k = 0; k < 360; k++) {
-    if (k < 300) for (const p of ps) { p.x *= 0.985; p.y *= 0.975; }   // gentler sideways pull → wide cluster
+  const clamp = () => { for (const p of ps) { const lim = Math.max(0, half - p.r - 8); p.x = Math.max(-lim, Math.min(lim, p.x)); p.y = Math.max(minY + p.r, p.y); } };
+  const step = pull => {
+    if (pull) for (const p of ps) { p.x *= 0.985; p.y *= 0.975; }   // gentler sideways pull → wide cluster
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
       const a = ps[i], b = ps[j];
       let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
@@ -355,10 +357,23 @@ function pack(items, W) {
       const m = a.r + b.r + gap;
       if (d < m) { const s = (m - d) / 2 / d; a.x -= dx * s; a.y -= dy * s; b.x += dx * s; b.y += dy * s; }
     }
-    for (const p of ps) { const lim = Math.max(0, half - p.r - 8); p.x = Math.max(-lim, Math.min(lim, p.x)); }
-  }
+    clamp();
+    for (const f of fixed) for (const p of ps) pushOff(f, p, gap / 2);   // after the clamp, so it cannot push a bubble back in…
+    clamp();                                                             // …and clamped again, so nothing rises above the stars
+  };
+  for (let k = 0; k < 360; k++) step(k < 300);
+  // a bubble the edges trap on a star goes below it; then let the rest settle around it
+  for (const f of fixed) for (const p of ps) if (Math.hypot(p.x - f.x, p.y - f.y) < f.r + p.r) p.y = f.y + f.r + p.r + gap / 2;
+  if (fixed.length) for (let k = 0; k < 80; k++) step(false);
   ps.forEach(p => pos[p.id] = { x: p.x, y: p.y });
   return ps;
+}
+// move bubble p (only p) straight away from the fixed circle f until they are `gap` apart
+function pushOff(f, p, gap) {
+  let dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy);
+  if (d < 0.01) { dx = 0.01; dy = 0.01; d = Math.hypot(dx, dy); }
+  const m = f.r + p.r + gap;
+  if (d < m) { p.x = f.x + dx / d * m; p.y = f.y + dy / d * m; }
 }
 
 // Font grows with the bubble, but shrinks so the longest word fits on one line
@@ -381,17 +396,19 @@ function renderField() {
   const W = field.clientWidth;
   const margin = 24;
   const R = Math.min(2 * Math.min(W * 0.2, 130), W / 2 - 8);   // star radius: twice the largest bubble, within the width
-  const stars = tasks.map((t, i) => { const perRow = Math.max(1, Math.floor(W / (2 * R + 16))), c = i % perRow, row = Math.floor(i / perRow);
-    return { left: c * (2 * R + 16), top: row * 2 * R * 0.905, r: R }; });
-  // a star's lowest points are at 90.5% of its box, so the next row (or the skills) can start there
-  const starsH = tasks.length ? Math.ceil(tasks.length / Math.max(1, Math.floor(W / (2 * R + 16)))) * (2 * R * 0.905) : 0;
+  // stars in a row from the top-left corner (wrapping), in the packing's coordinates (x = 0 is the middle);
+  // bubbles are packed around them, never above the first row
+  const perRow = Math.max(1, Math.floor(W / (2 * R + 16)));
+  const stars = tasks.map((t, i) => ({ x: -W / 2 + R + (i % perRow) * (2 * R + 16), y: Math.floor(i / perRow) * 2 * R * 0.905, r: R }));
   const rs = radii(sk, W);
-  const ps = pack(sk.map((s, i) => ({ id: s.id, r: rs[i] })), W);
-  const top = Math.min(0, ...ps.map(p => p.y - p.r)), bottom = Math.max(0, ...ps.map(p => p.y + p.r));
-  field.style.height = list.length ? (starsH + bottom - top + 2 * margin) + 'px' : '';
+  const ps = pack(sk.map((s, i) => ({ id: s.id, r: rs[i] })), W,
+    stars.map(f => ({ ...f, r: f.r * 0.88 })),   // a star is not a full circle: small bubbles may tuck in between its points
+    tasks.length ? -R : -Infinity);
+  const all = [...stars, ...ps];
+  const top = Math.min(0, ...all.map(p => p.y - p.r)), bottom = Math.max(0, ...all.map(p => p.y + p.r));
+  field.style.height = list.length ? (bottom - top + 2 * margin) + 'px' : '';
   // where each item goes, in the field's own pixels
-  const place = (s, i) => s.task ? stars[i]
-    : (p => ({ left: W / 2 + p.x - p.r, top: starsH + p.y - top + margin - p.r, r: p.r }))(ps[i - tasks.length]);
+  const place = (s, i) => (p => ({ left: W / 2 + p.x - p.r, top: p.y - top + margin - p.r, r: p.r }))(s.task ? stars[i] : ps[i - tasks.length]);
 
   const seen = new Set();
   list.forEach((s, i) => {
