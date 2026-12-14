@@ -713,8 +713,9 @@ $('#skillBody').addEventListener('change', e => {
 function publishSession() {
   const id = openId, t = new Date($('#sWhen').value), host = $('#sHost').value.trim(), zoom = $('#sZoom').value.trim();
   if (isNaN(t)) { toast('Pick a date and time.'); return; }
+  toast(t - Date.now() < 864e5 ? '📅 Published, and everyone gets an email' : '📅 Published: it goes out in the morning email');   // at once; an error replaces it
   write('publish', [id, t.toISOString(), host, zoom], () => Object.assign(session(id), { when: t.toISOString(), host, zoom, published: true }))
-    .then(ok => { if (ok) { draft = null; toast(t - Date.now() < 864e5 ? '📅 Published, and everyone has been emailed' : '📅 Published: it goes out in the morning email'); renderSkill(); } });
+    .then(ok => { if (ok) { draft = null; renderSkill(); } });
 }
 
 function toggleRole(id, role) {
@@ -772,8 +773,8 @@ $('#fAdd').addEventListener('submit', e => {
   if (role === 'task') {   // the admin asks for help: no category, no role
     if (!title) { $('#addTitle').reportValidity(); return; }
     $('#dAdd').close();
-    write('addTask', [title, desc], () => (S.tasks = S.tasks || []).push({ id: 'tmp-' + Date.now(), title, description: desc, helpers: [] }))
-      .then(ok => ok && toast('⭐ Task posted'));
+    toast('⭐ Task posted');   // at once; an error replaces it
+    write('addTask', [title, desc], () => (S.tasks = S.tasks || []).push({ id: 'tmp-' + Date.now(), title, description: desc, helpers: [] }));
     return;
   }
   const picked = $('#catPick input:checked');
@@ -781,6 +782,7 @@ $('#fAdd').addEventListener('submit', e => {
   const newName = isNew ? $('#newCat').value.trim() : '';
   ensureMe(() => {
     $('#dAdd').close();
+    toast(role === 'teach' ? '🎓 Thanks for offering!' : '🙋 Wish added');   // at once; an error from the server replaces it
     const existing = skills().find(s => key(s.title) === key(title));
     const id = existing ? existing.id : 'tmp-' + Date.now();
     const made = isNew
@@ -795,7 +797,6 @@ $('#fAdd').addEventListener('submit', e => {
       if (!ok) return;
       const real = skills().find(s => key(s.title) === key(title));
       if (real) { if (pos[id]) pos[real.id] = pos[id]; pop(real.id); }
-      toast(role === 'teach' ? '🎓 Thanks for offering!' : '🙋 Wish added');
     }));
   });
 });
@@ -887,9 +888,9 @@ $('#fPending').addEventListener('submit', e => {
 });
 $('#fPrefs').addEventListener('submit', e => {
   e.preventDefault();
-  const btn = e.target.querySelector('button'); btn.disabled = true;
-  api('setPrefs', myKey, ...readPrefs($('#fPrefs'))).then(() => { btn.disabled = false; $('#dWho').close(); toast('✓ Saved'); })
-    .catch(err => { btn.disabled = false; fail('#prefErr', err); });
+  const prefs = readPrefs($('#fPrefs'));
+  $('#dWho').close(); toast('✓ Saved');   // at once; an error replaces it
+  api('setPrefs', myKey, ...prefs).catch(err => toast(msg(err)));
 });
 document.querySelectorAll('[data-signout]').forEach(b => b.addEventListener('click', () => {
   api('signOut', myKey).catch(() => {});
