@@ -14,14 +14,28 @@ People register with their email address. Addresses on the `allowed` tab (e.g. t
 
 ## Emails
 
-Emails go out from the admin's Google account: a morning digest at 8:00 with the news each member chose, plus a few sent at once (registration, approvals, organisers' contact lists, invitations to sessions less than a day away). A free account can email about 100 recipients a day; the digest always leaves 20 of them for registrations.
+All emails go out from the admin's Google account.
+
+**Daily, at 8:00** (one email per member, only on days with news for them):
+- skills that are ready for a live session
+- sessions that were published or changed
+- new tasks from the admin
+- to organisers: new sign-ups for their skill
+- to the admin: offers to help with a task
+
+**At once:**
+- registration links and approvals
+- an organiser's contact list, when they sign up to organise
+- invitations to sessions less than a day away
+
+A free Google account can email about 100 recipients a day; the daily email always leaves 20 of them for registrations.
 
 ## Deploy
 
 1. Use a **dedicated Google account** for the app. Create a Google Sheet there.
 2. **Extensions → Apps Script.** Paste `Code.gs`; add an HTML file named `Index` with `Index.html`.
 3. **Deploy → New deployment → Web app**, *Execute as:* Me, *Who has access:* Anyone. Authorise (the "unverified app" warning is expected for your own script).
-4. Run `setupDigest` once from the editor to switch on the morning digest.
+4. Run `setupDigest` once from the editor to switch on the daily email.
 5. Add the addresses to approve from the start to the `allowed` tab, then share the `…/exec` link.
 
 To update: paste the new files, then **Manage deployments → ✎ → New version**.
