@@ -246,8 +246,8 @@ textarea{min-height:80px;resize:vertical}
 <dialog id="dWho"><div class="dlg">
   <button type="button" class="x" data-close aria-label="Close">×</button>
   <form id="fSignIn" class="dlg" style="padding:0">
-    <h2>Sign in</h2>
-    <p class="small">For female, trans, inter and non-binary scientists. Welcome! Anyone can look. To take part, sign in with your email: we send you a link, no password needed. New here? A member approves you after.</p>
+    <h2>Sign in or register</h2>
+    <p class="small">Anyone can look. To take part, enter your email: we send you a link, no password needed. New here? A member approves you after. Your email is never shown on the page.</p>
     <input id="whoEmail" name="email" type="email" required placeholder="Your email" aria-label="Your email" autocomplete="email">
     <p class="err" id="signErr" hidden></p>
     <button class="btn">Continue</button>
@@ -276,7 +276,7 @@ textarea{min-height:80px;resize:vertical}
     <h2>Welcome! You're new here.</h2>
     <label class="field">Your name, as others see it (a nickname is fine)<input id="whoName" name="name" required maxlength="40" autocomplete="given-name"></label>
     <fieldset class="prefs" data-prefs></fieldset>
-    <p class="small">Your email is never shown on the page. Organisers of sessions you join get it, to schedule with you.</p>
+    <p class="small">Your email is never shown on the page. Only these people see it: the admin, the member who approved you (if you asked one), and the organisers of sessions you join, to schedule with you.</p>
     <p class="err" id="joinErr" hidden></p>
     <div class="prefs"><label><input type="checkbox" id="agreeCoc" required>I agree to the&nbsp;<a href="#" data-open="dCoc">code of conduct</a></label></div>
     <button class="btn">Join</button>
@@ -513,8 +513,8 @@ function pop(id) {
 // ---------- render ----------
 function render() {
   // signing in is how organisers get their checklist; otherwise people are asked on their first action
-  $('#meBtn').textContent = me ? '👤 ' + me : ({ pending: '👤 Waiting for approval', join: '👤 Pick your name' })[S && S.access] || '👤 Sign in';
-  $('#meBtn').title = me ? 'Your emails, or sign out' : 'Sign in';
+  $('#meBtn').textContent = me ? '👤 ' + me : ({ pending: '👤 Waiting for approval', join: '👤 Pick your name' })[S && S.access] || '👤 Sign in or register';
+  $('#meBtn').title = me ? 'Your emails, or sign out' : 'Sign in or register';
   if (!S) return;
   renderLegend();
   renderField();
