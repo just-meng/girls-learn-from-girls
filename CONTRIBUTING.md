@@ -4,7 +4,7 @@ Thank you for helping! girls\* learn from girls\* is community-driven: no one pe
 
 ## Without writing code
 
-- **Report a problem or suggest an idea:** open an [issue](https://github.com/just-meng/skill-exchange/issues) (needs a free GitHub account), or email girls.learn.from.girls@gmail.com.
+- **Report a problem or suggest an idea:** open an [issue](https://github.com/just-meng/girls-learn-from-girls/issues) (needs a free GitHub account), or email girls.learn.from.girls@gmail.com.
 - **Improve the wording** of the page, the README or the code of conduct: small text changes are welcome as pull requests too (see below). On GitHub you can edit a file directly in the browser with the ✎ button; GitHub then makes the fork and the pull request for you.
 
 ## What you need
@@ -16,17 +16,17 @@ Thank you for helping! girls\* learn from girls\* is community-driven: no one pe
 
 You don't have write access to this repository, so you work on your own copy on GitHub (a **fork**), and later ask for your changes to be merged (a **pull request**). Do this once:
 
-1. On the [repository page](https://github.com/just-meng/skill-exchange), click **Fork**. GitHub makes a copy under your account.
+1. On the [repository page](https://github.com/just-meng/girls-learn-from-girls), click **Fork**. GitHub makes a copy under your account.
 2. Download your fork, and connect it to the original so you can pick up later changes:
    ```sh
-   git clone https://github.com/YOUR-NAME/skill-exchange.git
-   cd skill-exchange
-   git remote add upstream https://github.com/just-meng/skill-exchange.git
+   git clone https://github.com/YOUR-NAME/girls-learn-from-girls.git
+   cd girls-learn-from-girls
+   git remote add upstream https://github.com/just-meng/girls-learn-from-girls.git
    ```
 
-(Only want to look around, not change anything? `git clone https://github.com/just-meng/skill-exchange.git` is enough; you can still fork later.)
+(Only want to look around, not change anything? `git clone https://github.com/just-meng/girls-learn-from-girls.git` is enough; you can still fork later.)
 
-All commands below run in this `skill-exchange` folder.
+All commands below run in this `girls-learn-from-girls` folder.
 
 ## How the project is built
 
@@ -87,7 +87,7 @@ If you change `CODE_OF_CONDUCT.md`, also run `node tools/build.js`, which copies
 
 Someone will look at it, may ask questions or suggest changes (push more commits to the same branch to update the pull request), and merges it. The admin then deploys the new version.
 
-With the [GitHub CLI](https://cli.github.com), forking and cloning is one command, `gh repo fork just-meng/skill-exchange --clone`, and so is the pull request, `gh pr create`.
+With the [GitHub CLI](https://cli.github.com), forking and cloning is one command, `gh repo fork just-meng/girls-learn-from-girls --clone`, and so is the pull request, `gh pr create`.
 
 ## What makes a good change
 
