@@ -1,6 +1,6 @@
 # girls\* learn from girls\*
 
-A safe space where female, trans, inter and non-binary scientists learn and grow together: a tiny self-organised skill-sharing board, first made for the SFB women's retreat. Everyone can add a skill, and with one tap say *I want to learn this* or *I can teach this*. Bubbles grow with demand. A skill with at least 1 teacher and 3 learners hops, ready for a session. Then a third option appears on it, *I will organise the session*, and everyone who wants to hear about it finds it in the next morning email (see [Emails](#emails)). Organisers plan the session, publish it, and after it has happened the skill turns grey until someone reactivates it.
+A safe space where female, trans, inter and non-binary scientists learn and grow together: a tiny self-organised skill-sharing board, first made for the 4th SFB women's retreat. Everyone can add a skill, and with one tap say *I want to learn this* or *I can teach this*. Bubbles grow with demand. A skill with at least 1 teacher and 3 learners hops, ready for a session. Then a third option appears on it, *I will organise the session*, and everyone who wants to hear about it finds it in the next morning email (see [Emails](#emails)). Organisers plan the session, publish it, and after it has happened the skill turns grey until someone reactivates it.
 
 No passwords and no server to run: the page is a **Google Apps Script web app**, and the data lives in a **Google Sheet** in the organiser's Drive.
 
