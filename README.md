@@ -54,6 +54,10 @@ node test/preview.js --demo     # preview.html: the real page and Code.gs with e
 
 In the preview, use `bea@example.org` (an organiser), `admin@x.org` (the admin) or any other address; the emails appear in a box at the bottom left. Issues and pull requests are welcome.
 
+## Contact
+
+The admin: girls.learn.from.girls@gmail.com
+
 ## Licence
 
 [MIT](LICENSE).
