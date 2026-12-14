@@ -571,7 +571,7 @@ function renderSkill() {
     ${s.organiser ? `<p class="small">Your planning panel opens once the skill is ready for a session (${S.ripe.teach} teacher, ${S.ripe.learn} learners).</p>` : ''}
     ${s.upcoming ? upcomingLine(s) : ''}`}
     ${canRemove && !s.past ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}`;
-  if (focused) { const b = $('#skillBody [data-role="' + focused + '"]'); b && b.focus(); }
+  if (focused) { const b = $('#skillBody [data-role="' + focused + '"]'); b && b.focus({ preventScroll: true }); }   // keep the reader's place
 }
 
 // ---------- skill dialog ----------
