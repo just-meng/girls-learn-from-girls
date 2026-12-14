@@ -558,9 +558,10 @@ function renderSkill() {
     <h2>${esc(s.title)}</h2>
     ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
     ${pastRounds(s)}
-    ${s.past ? pastView(s) : s.organiser ? organiserView(s) : `
+    ${s.past ? pastView(s) : s.organiser && planning(s) ? organiserView(s) : `
     <div class="roles">${role('learn', '🙋', 'I want to learn', s.learn)}${role('teach', '🎓', 'I can teach', s.teach)}</div>
     <div class="roles">${role('organize', '📋', 'I will organise the session', s.organize)}</div>
+    ${s.organiser ? `<p class="small">Your planning panel opens once the skill is ready for a session (${S.ripe.teach} teacher, ${S.ripe.learn} learners).</p>` : ''}
     ${s.upcoming ? upcomingLine(s) : ''}`}
     ${canRemove && !s.past ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}`;
   if (focused) { const b = $('#skillBody [data-role="' + focused + '"]'); b && b.focus(); }
@@ -637,6 +638,8 @@ function pastRounds(s) {   // not "history": that would hide the browser's windo
   const part = (label, list) => list.length && list.every(Boolean) ? ` · ${label} ${list.map(esc).join(', ')}` : '';
   return `<ul class="hist">${h.map(x => `<li>Held on ${esc(date(x.when))}${part('taught by', x.taught)}${part('organised by', x.organised)}${part('wanted to learn:', x.learned)}</li>`).join('')}</ul>`;
 }
+// The planning panel is for a skill that is ready; once planning has started it stays, even if someone drops out.
+const planning = s => s.ripe || s.session.published || s.session.checks.length > 0;
 // What an organiser sees instead of the join buttons: who is in, the published session, the plan.
 function organiserView(s) {
   return `${names('Teaching', s.teach)}${names('Learning', s.learn)}${s.organize.length > 1 ? names('Organising with you', s.organize.filter(n => key(n) !== key(me))) : ''}
