@@ -71,6 +71,10 @@ const NEW_LINKS = 10;
 // Approval requests a newcomer may send to members, and how long an Approve link works.
 const MAX_ASKS = 3;
 const APPROVE_DAYS = 14;
+// Of Google's daily email allowance (~100 recipients on a free account), emails to everyone leave this
+// many for one-to-one emails (sign-in links, approvals, contacts), so a big announcement can never stop
+// people from signing in that day.
+const MAIL_RESERVE = 20;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -609,7 +613,7 @@ function wants_(p, kind) {
 /** One email to these people, in Bcc so nobody sees the others' addresses. Nobody: nothing sent. Throws if it cannot go out. */
 function mailAll_(emails, subject, body) {
   if (!emails.length) return;
-  if (MailApp.getRemainingDailyQuota() < emails.length + 1) {
+  if (MailApp.getRemainingDailyQuota() < emails.length + 1 + MAIL_RESERVE) {
     throw new Error("Google's daily email limit is nearly used up, so not everyone could be emailed. Try again tomorrow.");
   }
   MailApp.sendEmail({

@@ -49,7 +49,7 @@ All emails go out from the Google account that deployed the script (*Execute as:
 
 People who ticked *only for skills I teach, learn or organise* get the first two only for those skills. The choices are the `ready`, `published` and `mine` columns of the `people` tab (`TRUE`/`FALSE`; blank means the defaults, for people who joined before the choice existed). Bcc emails are addressed to you, so recipients see your address in *To:* but not each other's. The page never shows email addresses, because without passwords anything on the page is readable by anyone; organisers get them by email instead.
 
-Gmail limits how many recipients a script may email per day: 100 on a personal account, 1500 on Google Workspace (Google's quotas page; check yours). A Bcc email counts once per recipient. When the limit is reached:
+Gmail limits how many recipients a script may email per day: 100 on a personal account, 1500 on Google Workspace (Google's quotas page; check yours). A Bcc email counts once per recipient. Emails to everyone (*Skill is ready*, *Invitation*) always leave 20 of the day's allowance for sign-in links, approvals and the other one-to-one emails, so a big announcement never stops people from signing in. When the limit is reached:
 - *Skill is ready* is skipped; the tap still counts, and the next tap on that skill tries again.
 - *Invitation*: nothing is published, and the organiser sees why.
 - *Contacts*: the person does not become organiser, and sees why.

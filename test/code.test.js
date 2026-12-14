@@ -136,6 +136,9 @@ const CASES = [
     steps: [...ripeR.slice(0, -1), ['quota', 0], ripeR.at(-1), ['quota', 100], ['toggle', 'Eli', '00000001', 'learn']],
     expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:learn'],
       mails: ['"R" is ready for a session -> ' + everyone] } },
+  { name: 'emails to everyone leave a reserve for sign-in links and approvals',
+    steps: [...ripeR.slice(0, -1), ['quota', 25], ripeR.at(-1), ['join', 'Fatma', 'fatma@x.org']],   // 6 recipients fit in 25, but not with 20 kept back
+    expect: { people: [...people.map(p => p[1]), 'Fatma'], skills: [R], links: rLinks, mails: [] } },
   { name: 'anyone can organise a ripe skill', steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize']],
     expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'] } },
   { name: 'a skill that is not ripe cannot be organised', steps: [...ripeR.slice(0, -1), ['toggle', 'Eli', '00000001', 'organize']],
