@@ -554,7 +554,9 @@ function renderSkill() {
   const s = skills().find(x => x.id === openId);
   if (!s) { $('#dSkill').close(); return; }
   const inn = list => !!me && list.some(n => key(n) === key(me));
-  const canRemove = me && key(s.addedBy) === key(me) && [...s.teach, ...s.learn, ...s.organize].every(n => key(n) === key(me));
+  // removeSkill in Code.gs: whoever added it, while nobody else is on it; the admin always
+  const alone = [...s.teach, ...s.learn, ...s.organize].every(n => key(n) === key(me));
+  const canRemove = !!me && (S.admin || (key(s.addedBy) === key(me) && alone));
   const role = (r, ic, label, list) => `<section class="role ${r}">
       <button data-role="${r}" aria-pressed="${inn(list)}"><span class="ic">${ic}</span><span>${label}</span><b>${list.length}</b></button>
       <div class="faces">${list.filter(Boolean).map(n => `<span>${esc(n)}</span>`).join('')}</div></section>`;   // visitors get no names
@@ -570,7 +572,7 @@ function renderSkill() {
     <div class="roles">${role('organize', '📋', 'I will organise the session', s.organize)}</div>
     ${s.organiser ? `<p class="small">Your planning panel opens once the skill is ready for a session (${S.ripe.teach} teacher, ${S.ripe.learn} learners).</p>` : ''}
     ${s.upcoming ? upcomingLine(s) : ''}`}
-    ${canRemove && !s.past ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}`;
+    ${canRemove && (!s.past || S.admin) ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}`;
   if (focused) { const b = $('#skillBody [data-role="' + focused + '"]'); b && b.focus({ preventScroll: true }); }   // keep the reader's place
 }
 
@@ -900,7 +902,10 @@ document.addEventListener('click', e => {
     if (i >= 0) k.helpers.splice(i, 1); else k.helpers.push(me); })); return; }
   if (t.closest('#rmTask')) { const id = openId.slice(5); $('#dSkill').close(); write('removeTask', [id], () => { S.tasks = S.tasks.filter(x => x.id !== id); }); return; }
   const r = t.closest('#skillBody [data-role]'); if (r) { toggleRole(openId, r.dataset.role); return; }
-  if (t.closest('#rmBtn')) { const id = openId; $('#dSkill').close(); write('removeSkill', [id], () => { S.skills = S.skills.filter(s => s.id !== id); S.links = S.links.filter(l => l.skillId !== id); }); return; }
+  if (t.closest('#rmBtn')) { const id = openId, sk = skills().find(x => x.id === id);
+    const others = sk && [...sk.teach, ...sk.learn, ...sk.organize].some(n => key(n) !== key(me));
+    if (others && !confirm(`Remove "${sk.title}" with everyone's sign-ups? This cannot be undone.`)) return;   // only the admin gets here
+    $('#dSkill').close(); write('removeSkill', [id], () => { S.skills = S.skills.filter(s => s.id !== id); S.links = S.links.filter(l => l.skillId !== id); }); return; }
   if (t.closest('#meBtn')) { openWho(); return; }
   if (t.closest('#publishBtn')) { publishSession(); return; }
   const again = t.closest('[data-reactivate]');

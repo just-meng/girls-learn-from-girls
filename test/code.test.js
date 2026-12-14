@@ -130,6 +130,10 @@ const CASES = [
   { name: 'cannot remove once others joined',
     steps: [anna, bea, ['addSkill', 'Anna', 'R', '', 'teach', 'c2'], ['toggle', 'Bea', '00000001', 'learn'], ['removeSkill', 'Anna', '00000001']],
     error: /Others have joined/ },
+  { name: 'the admin removes any skill, with its sign-ups and session',
+    steps: [['join', 'Admin', 'admin@x.org'], ...ripeR, ['toggle', 'Eli', '00000001', 'organize'], ['check', 'Eli', '00000001', 'date', true],
+      ['removeSkill', 'Admin', '00000001']],
+    expect: { people: ['Admin', ...people.map(p => p[1])], skills: [], links: [], sessions: [] } },
 
   // ripe (1 teacher + 3 learners): news for the morning email, and the skill can be organised
   { name: 'a ripe skill waits for the morning email', steps: ripeR,

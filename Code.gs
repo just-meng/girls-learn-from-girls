@@ -379,18 +379,24 @@ function toggle(key, skillId, role) {
   });
 }
 
-/** Remove a skill you added — only while nobody else has joined it. */
+/**
+ * Remove a skill. Whoever added it can, while nobody else has joined it in any role; the admin can
+ * always, which also removes everyone's sign-ups and its session and history.
+ */
 function removeSkill(key, skillId) {
   return locked_(key, () => {
     const who = me_(key);
     const skill = rows_('skills').find(s => String(s.id) === String(skillId));
     if (!skill) return;
-    if (key_(skill.addedBy) !== key_(who)) throw new Error('Only the person who added it can remove it.');
     const links = rows_('links').filter(l => String(l.skillId) === String(skillId));
-    if (links.some(l => key_(l.name) !== key_(who))) throw new Error('Others have joined this skill already.');
-    // delete bottom-up so row numbers stay valid
-    links.map(l => l._row).sort((a, b) => b - a).forEach(r => sheet_('links').deleteRow(r));
-    sheet_('skills').deleteRow(skill._row);
+    if (!isAdmin_(keyEmail_(key))) {
+      if (key_(skill.addedBy) !== key_(who)) throw new Error('Only the person who added it can remove it.');
+      if (links.some(l => key_(l.name) !== key_(who))) throw new Error('Others have joined this skill already.');
+    }
+    const ofSkill = tab => rows_(tab).filter(r => String(r.skillId) === String(skillId)).map(r => [tab, r]);
+    const rows = [['skills', skill], ...links.map(l => ['links', l]), ...ofSkill('sessions'), ...ofSkill('notified'), ...ofSkill('history')];
+    // delete bottom-up within each tab so row numbers stay valid
+    rows.sort((a, b) => b[1]._row - a[1]._row).forEach(([tab, r]) => sheet_(tab).deleteRow(r._row));
   });
 }
 
