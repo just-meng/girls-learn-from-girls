@@ -38,7 +38,7 @@ A free Google account can email about 100 recipients a day; the daily email alwa
 1. Use a **dedicated Google account** for the app, in a **private window or its own browser profile** where no other Google account is signed in. (With several accounts signed in, *Extensions → Apps Script* opens under the default one and says the file cannot be opened.) Create a Google Sheet there.
 2. **Extensions → Apps Script.** Paste `Code.gs` (it is the only file needed there). In **Project Settings**, set the time zone (e.g. Europe/Berlin): the daily email goes out at 8:00 in it.
 3. **Deploy → New deployment → Web app**. *Description:* a label only you see, to tell versions apart (e.g. "first version"). *Execute as:* Me, *Who has access:* Anyone. Authorise (the "unverified app" warning is expected for your own script). Copy the web app URL (ending in `/exec`).
-4. Run `setupDigest` once from the editor to switch on the daily email.
+4. Switch on the daily email, once: in the editor's toolbar, pick `setupDigest` in the function menu (next to ▷ Run), click **Run** and allow the new permission. The clock icon (**Triggers**) should now list `sendDigest`, daily at 8. The timer stays through all later versions; running it again does nothing.
 5. Add the addresses to approve from the start to the `allowed` tab.
 
 **The page (GitHub):**
