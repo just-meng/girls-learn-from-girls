@@ -35,8 +35,8 @@ function signIn(ctx, gas, email) {
 }
 
 // people | "title (category)" | "title:name:role" links | categories, mails, lastMail, sessions, history (compared only when a case lists them)
-function summary(ctx, gas) {
-  const s = JSON.parse(ctx.getState());
+function summary(ctx, gas, viewer) {
+  const s = JSON.parse(ctx.getState(viewer));
   const title = id => s.skills.find(k => k.id === id).title;
   const cat = id => (s.categories.find(c => c.id === id) || { name: '?' }).name;
   return {
@@ -270,7 +270,9 @@ for (const c of CASES) {
     }
     if (c.error) assert.throws(() => call(...last), c.error);
     else {
-      const got = summary(ctx, gas);
+      // read the board as a member does (visitors see no names)
+      const viewer = Object.values(keys).find(k => JSON.parse(ctx.getState(k)).access === 'in') || '';
+      const got = summary(ctx, gas, viewer);
       for (const k of ['categories', 'mails', 'lastMail', 'sessions', 'history']) if (!c.expect[k]) delete got[k];
       assert.deepStrictEqual(got, c.expect);
     }
@@ -377,6 +379,27 @@ for (const [name, run, want] of APPROVAL) {
     assert.deepStrictEqual(run(ctx, gas, zoe, anna), want);
   });
 }
+
+test('only members see names, hosts and Zoom links; everyone sees skills and counts', () => {
+  const { ctx, gas } = server();
+  const key = {};
+  for (const n of ['Anna', 'Bea', 'Chiara', 'Dana', 'Eli']) { key[n] = signIn(ctx, gas, n.toLowerCase() + '@x.org'); ctx.join(key[n], n); }
+  ctx.addSkill(key.Anna, 'R', '', 'teach', 'c2');
+  const id = JSON.parse(ctx.getState(key.Anna)).skills[0].id;
+  ['Bea', 'Chiara', 'Dana'].forEach(n => ctx.toggle(key[n], id, 'learn'));
+  ctx.toggle(key.Eli, id, 'organize');
+  ['date', 'format', 'zoom'].forEach(c => ctx.check(key.Eli, id, c, true));
+  ctx.publish(key.Eli, id, '2099-01-02T10:00:00.000Z', 'Fatma', 'https://zoom.us/j/secret');
+  const zoe = verify(ctx, gas, 'zoe@x.org');   // verified, waiting for approval
+  const view = k => {
+    const x = JSON.parse(ctx.getState(k));
+    return { people: x.people.length, roles: x.links.map(l => l.role).join(','), skills: x.skills.map(s => s.title + '/' + s.addedBy).join(),
+      session: x.sessions.map(z => [z.when, z.host, z.zoom].join('|')).join(), anyName: /Anna|Bea|Chiara|Dana|Eli|Fatma/.test(JSON.stringify(x.links) + JSON.stringify(x.people) + JSON.stringify(x.sessions)) };
+  };
+  const pub = { people: 0, roles: 'teach,learn,learn,learn,organize', skills: 'R/', session: '2099-01-02T10:00:00.000Z||', anyName: false };
+  assert.deepStrictEqual([view(''), view(zoe), view(key.Bea)], [pub, pub,
+    { people: 5, roles: 'teach,learn,learn,learn,organize', skills: 'R/Anna', session: '2099-01-02T10:00:00.000Z|Fatma|https://zoom.us/j/secret', anyName: true }]);
+});
 
 test('emails never reach the page', () => {
   const { ctx, gas } = server();

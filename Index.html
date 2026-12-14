@@ -439,7 +439,7 @@ function renderSkill() {
   const canRemove = me && key(s.addedBy) === key(me) && [...s.teach, ...s.learn, ...s.organize].every(n => key(n) === key(me));
   const role = (r, ic, label, list) => `<section class="role ${r}">
       <button data-role="${r}" aria-pressed="${inn(list)}"><span class="ic">${ic}</span><span>${label}</span><b>${list.length}</b></button>
-      <div class="faces">${list.map(n => `<span>${esc(n)}</span>`).join('')}</div></section>`;
+      <div class="faces">${list.filter(Boolean).map(n => `<span>${esc(n)}</span>`).join('')}</div></section>`;   // visitors get no names
   const focused = document.activeElement && document.activeElement.dataset.role;  // keep focus on the pressed toggle
   $('#skillBody').setAttribute('style', catVars(s.categoryId));
   $('#skillBody').innerHTML = `<button type="button" class="x" data-close aria-label="Close">×</button>
@@ -450,7 +450,7 @@ function renderSkill() {
     ${s.past ? pastView(s) : s.organiser ? organiserView(s) : `
     <div class="roles">${role('learn', '🙋', 'I want to learn', s.learn)}${role('teach', '🎓', 'I can teach', s.teach)}</div>
     ${s.ripe || s.organize.length ? `<div class="roles">${role('organize', '📋', 'I will organise the session', s.organize)}</div>` : ''}
-    ${s.upcoming ? `<p class="when">📅 ${esc(when(s.session.when))} · hosted by ${esc(s.session.host)} · <a href="${esc(s.session.zoom)}" target="_blank" rel="noopener">Join on Zoom</a></p>` : ''}`}
+    ${s.upcoming ? upcomingLine(s) : ''}`}
     ${canRemove && !s.past ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}`;
   if (focused) { const b = $('#skillBody [data-role="' + focused + '"]'); b && b.focus(); }
 }
@@ -507,7 +507,10 @@ function celebrate(text) {
     requestAnimationFrame(frame);
   })(t0);
 }
-const names = (label, list) => `<p class="small"><b>${label}:</b> ${list.length ? list.map(esc).join(', ') : '–'}</p>`;
+// Visitors who are not approved get the counts without names (public_ in Code.gs).
+const names = (label, list) => `<p class="small"><b>${label}:</b> ${!list.length ? '–' : list.every(Boolean) ? list.map(esc).join(', ') : list.length + ' (sign in to see who)'}</p>`;
+const upcomingLine = s => `<p class="when">📅 ${esc(when(s.session.when))} · ${s.session.zoom
+  ? `hosted by ${esc(s.session.host)} · <a href="${esc(s.session.zoom)}" target="_blank" rel="noopener">Join on Zoom</a>` : 'sign in to see the host and Zoom link'}</p>`;
 // A past session is inactive: a record of what happened, and a way to start a new round.
 function pastView(s) {
   return `<p class="when">Held on ${esc(when(s.session.when))}</p>
@@ -520,13 +523,13 @@ function history(s) {
   const h = (S.history || []).filter(x => x.skillId === s.id).sort((a, b) => b.when.localeCompare(a.when));
   if (!h.length) return '';
   const date = iso => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
-  const part = (label, list) => list.length ? ` · ${label} ${list.map(esc).join(', ')}` : '';
+  const part = (label, list) => list.length && list.every(Boolean) ? ` · ${label} ${list.map(esc).join(', ')}` : '';
   return `<ul class="hist">${h.map(x => `<li>Held on ${esc(date(x.when))}${part('taught by', x.taught)}${part('organised by', x.organised)}${part('wanted to learn:', x.learned)}</li>`).join('')}</ul>`;
 }
 // What an organiser sees instead of the join buttons: who is in, the published session, the plan.
 function organiserView(s) {
   return `${names('Teaching', s.teach)}${names('Learning', s.learn)}${s.organize.length > 1 ? names('Organising with you', s.organize.filter(n => key(n) !== key(me))) : ''}
-    ${s.upcoming ? `<p class="when">📅 ${esc(when(s.session.when))} · hosted by ${esc(s.session.host)} · <a href="${esc(s.session.zoom)}" target="_blank" rel="noopener">Join on Zoom</a></p>` : ''}
+    ${s.upcoming ? upcomingLine(s) : ''}
     <p class="small">📧 The teachers' and learners' email addresses were sent to you by email. Anyone who signs up later is emailed to you too.</p>
     ${plan(s)}
     <button class="lnk" data-role="organize">Step down as organiser</button>`;

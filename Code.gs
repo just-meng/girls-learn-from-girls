@@ -88,7 +88,21 @@ function getState(key) {
   const email = keyEmail_(key), ok = !!email && allowed_(email), p = ok ? byEmail_(email) : null;
   const access = p ? 'in' : ok ? 'join' : email ? 'pending' : 'out';
   return '{"access":"' + access + '","me":' + JSON.stringify(p ? String(p.name) : '')
-    + ',' + board_().slice(1);
+    + ',' + (ok ? board_() : public_(board_())).slice(1);
+}
+
+/**
+ * What people who are not approved see: the skills and how many teach, learn and organise each, so
+ * the bubbles look the same; but no names, no host and no Zoom link.
+ */
+function public_(board) {
+  const b = JSON.parse(board);
+  b.people = [];
+  b.skills = b.skills.map(k => ({ ...k, addedBy: '' }));
+  b.links = b.links.map(l => ({ ...l, name: '' }));
+  b.sessions = b.sessions.map(x => ({ ...x, host: '', zoom: '' }));
+  b.history = b.history.map(h => ({ ...h, taught: h.taught.map(() => ''), organised: h.organised.map(() => ''), learned: h.learned.map(() => '') }));
+  return JSON.stringify(b);
 }
 
 /** The whole board, cached for a minute. */
