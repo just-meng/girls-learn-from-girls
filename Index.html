@@ -458,7 +458,7 @@ function renderTask(id) {
     ${S.admin ? `${names('Helping', t.helpers)}<button class="btn ghost" id="rmTask">✓ Done: remove the task</button>`
       : `<div class="roles"><section class="role task"><button data-help aria-pressed="${mine}"><span class="ic">🙌</span><span>I'll help</span><b>${t.helpers.length}</b></button>
         <div class="faces">${t.helpers.map(n => `<span>${esc(n)}</span>`).join('')}</div></section></div>
-        <p class="small">The host gets an email with your name and address.</p>`}`;
+        <p class="small">The host hears about it in the morning email, with your name and address.</p>`}`;
 }
 
 function renderSkill() {
@@ -560,7 +560,7 @@ function history(s) {
 function organiserView(s) {
   return `${names('Teaching', s.teach)}${names('Learning', s.learn)}${s.organize.length > 1 ? names('Organising with you', s.organize.filter(n => key(n) !== key(me))) : ''}
     ${s.upcoming ? upcomingLine(s) : ''}
-    <p class="small">📧 The teachers' and learners' email addresses were sent to you by email. Anyone who signs up later is emailed to you too.</p>
+    <p class="small">📧 The teachers' and learners' email addresses were sent to you by email. Anyone who signs up later is in your morning email.</p>
     ${plan(s)}
     <button class="lnk" data-role="organize">Step down as organiser</button>`;
 }
@@ -575,7 +575,8 @@ function plan(s) {
       <label for="sHost">Host</label><input id="sHost" maxlength="40" value="${esc(d.host)}" placeholder="Who runs it on the day">
       <label for="sZoom">Link</label><input type="url" id="sZoom" value="${esc(d.zoom)}" placeholder="https://zoom.us/j/…">
     </div>
-    <button class="btn" id="publishBtn" ${ready ? '' : 'disabled'}>${s.upcoming ? 'Update and email everyone' : 'Publish and email everyone'}</button>
+    <button class="btn" id="publishBtn" ${ready ? '' : 'disabled'}>${s.upcoming ? 'Update the session' : 'Publish the session'}</button>
+    <p class="small">Everyone hears about it in the next morning email, or at once if the session is within a day.</p>
   </section>`;
 }
 const filled = (s, d) => steps().every(([k]) => s.session.checks.includes(k)) && d.when && d.host && d.zoom;
@@ -601,7 +602,7 @@ function publishSession() {
   const id = openId, t = new Date($('#sWhen').value), host = $('#sHost').value.trim(), zoom = $('#sZoom').value.trim();
   if (isNaN(t)) { toast('Pick a date and time.'); return; }
   write('publish', [id, t.toISOString(), host, zoom], () => Object.assign(session(id), { when: t.toISOString(), host, zoom, published: true }))
-    .then(ok => { if (ok) { draft = null; toast('📅 Published, and everyone has been emailed'); renderSkill(); } });
+    .then(ok => { if (ok) { draft = null; toast(t - Date.now() < 864e5 ? '📅 Published, and everyone has been emailed' : '📅 Published: it goes out in the morning email'); renderSkill(); } });
 }
 
 function toggleRole(id, role) {
@@ -690,7 +691,7 @@ $('#fAdd').addEventListener('submit', e => {
 // Sign in with an email; the page shows the name. Email choices match wants_ in Code.gs.
 const PREFS = [['ready', 'a skill is ready for a session'], ['published', 'a session is published'],
   ['mine', 'only for skills I teach, learn or organise']];   // ticked by default: PREF_DEFAULTS in Code.gs
-document.querySelectorAll('[data-prefs]').forEach(f => f.innerHTML = '<legend>Email me when</legend>'
+document.querySelectorAll('[data-prefs]').forEach(f => f.innerHTML = '<legend>In my morning email, tell me when</legend>'
   + PREFS.map(([k, label]) => `<label><input type="checkbox" data-pref="${k}">${label}</label>`).join(''));
 const readPrefs = form => PREFS.map(([k]) => form.querySelector(`[data-pref="${k}"]`).checked);
 function whoStep(step) {

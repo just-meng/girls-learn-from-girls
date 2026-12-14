@@ -1,6 +1,6 @@
 # girls\* learn from girls\*
 
-A safe space where women, trans, inter and non-binary scientists learn and grow together: a tiny self-organised skill-sharing board, first made for the SFB women's retreat. Everyone can add a skill, and with one tap say *I want to learn this* or *I can teach this*. Bubbles grow with demand. A skill with at least 1 teacher and 3 learners hops, ready for a session. Then a third option appears on it, *I will organise the session*, and everyone who wants to hear about it gets an email (see [Emails](#emails)). Organisers plan the session, publish it, and after it has happened the skill turns grey until someone reactivates it.
+A safe space where women, trans, inter and non-binary scientists learn and grow together: a tiny self-organised skill-sharing board, first made for the SFB women's retreat. Everyone can add a skill, and with one tap say *I want to learn this* or *I can teach this*. Bubbles grow with demand. A skill with at least 1 teacher and 3 learners hops, ready for a session. Then a third option appears on it, *I will organise the session*, and everyone who wants to hear about it finds it in the next morning email (see [Emails](#emails)). Organisers plan the session, publish it, and after it has happened the skill turns grey until someone reactivates it.
 
 No passwords and no server to run: the page is a **Google Apps Script web app**, and the data lives in a **Google Sheet** in the organiser's Drive.
 
@@ -17,7 +17,8 @@ Anyone with the link can look at the board, but only approved members see names,
 5. **Deploy → New deployment →** type *Web app*, *Execute as:* **Me**, *Who has access:* **Anyone** → Deploy.
 6. Authorise. Google asks to let the script edit the sheet and send email as you. It warns that the app is unverified, because it's your own script. Choose *Advanced → Go to … (unsafe)*.
 7. Add the addresses you want approved from the start to the `allowed` tab (column `email`, one per row; it is created on the first visit, or create it yourself with the headers `email`, `note`, `added`).
-8. Share the `…/exec` URL with participants.
+8. Turn on the morning email: in the Apps Script editor, pick `setupDigest` in the function menu and click **Run**, then approve the new permission. Running it again does nothing. (**Triggers**, the clock icon, should now list `sendDigest`, daily at 8.)
+9. Share the `…/exec` URL with participants.
 
 The tabs `allowed`, `requests`, `logins`, `keys`, `people`, `tasks`, `helpers`, `skills`, `links`, `categories`, `notified`, `sessions` and `history` are created on the first visit. `categories` starts with five entries (Methods & stats, Coding, Tools, Career, Communication). Participants can add more, up to 8, one per colour. The row order sets the colour order. To rename a category, edit its `name` in the `categories` tab; its skills follow, because `skills.categoryId` points at the category's `id` (`c1`, `c2`, …). Never edit the `id` column. A skill whose `categoryId` matches no row shows as grey "Other".
 
@@ -33,27 +34,30 @@ The `sessions` tab holds one row per skill being organised: the ticked steps, th
 
 ## Tasks: asking for help
 
-The host (whoever signs in with the Google account the app runs as) can post tasks they need help with: tap ＋, type the task, and choose *Post as a task I need help with*. Tasks show as large violet bubbles that hop, ahead of the skills, and only to approved members. A member taps one and then *I'll help*; the host gets an email with the helper's name and address (several people can help, and tapping again takes the offer back). The host's own view of a task lists the helpers and has *Done: remove the task*. Tasks live in the `tasks` tab, helpers in `helpers`.
+The host (whoever signs in with the Google account the app runs as) can post tasks they need help with: tap ＋, type the task, and choose *Post as a task I need help with*. Tasks show as large violet bubbles that hop, ahead of the skills, and only to approved members. A member taps one and then *I'll help*; the host finds the helper's name and address in the next morning email; members see new tasks in theirs (several people can help, and tapping again takes the offer back). The host's own view of a task lists the helpers and has *Done: remove the task*. Tasks live in the `tasks` tab, helpers in `helpers`.
 
 ## Emails
 
 All emails go out from the Google account that deployed the script (*Execute as: Me*), so replies come to you. The sender name shows as *girls\* learn from girls\**.
 
-| Email | Goes to | When |
-|---|---|---|
-| Skill is ready | everyone who ticked *a skill is ready for a session*, in Bcc | the first time a skill ripens (once per skill; the `notified` tab records it, delete its row to send again) |
-| Invitation / Changed | everyone who ticked *a session is published*, in Bcc | each time organisers publish or change a session |
-| Contacts | the new organiser | on signing up to organise: every teacher and learner with their email address, for scheduling |
-| New sign-up | the skill's organisers | when someone signs up to teach or learn a skill that has organisers |
-| Help offered | the host | when a member taps *I'll help* on a task |
+**The morning email.** Most news is collected in the `outbox` tab and sent once a day at 8:00 (script time zone): one email per person, with only the news for them, and none on days without news.
 
-People who ticked *only for skills I teach, learn or organise* get the first two only for those skills. The choices are the `ready`, `published` and `mine` columns of the `people` tab (`TRUE`/`FALSE`; blank means the defaults, for people who joined before the choice existed). Bcc emails are addressed to you, so recipients see your address in *To:* but not each other's. The page never shows email addresses, because without passwords anything on the page is readable by anyone; organisers get them by email instead.
+| News | In the morning email of |
+|---|---|
+| A skill is ready for a session (once per skill; the `notified` tab records it) | everyone who ticked *a skill is ready for a session* |
+| A session is published, or changed (changes before the morning are one item, with the latest details) | everyone who ticked *a session is published* |
+| Help wanted: a new task | every member who gets any news (not the host) |
+| New sign-up for a skill you organise, with their address | that skill's organisers at the time |
+| Someone will help with your task, with their address | the host |
 
-Gmail limits how many recipients a script may email per day: 100 on a personal account, 1500 on Google Workspace (Google's quotas page; check yours). A Bcc email counts once per recipient. Emails to everyone (*Skill is ready*, *Invitation*) always leave 20 of the day's allowance for sign-in links, approvals and the other one-to-one emails, so a big announcement never stops people from signing in. When the limit is reached:
-- *Skill is ready* is skipped; the tap still counts, and the next tap on that skill tries again.
-- *Invitation*: nothing is published, and the organiser sees why.
+People who ticked *only for skills I teach, learn or organise* get the first two only for those skills. The choices are the `ready`, `published` and `mine` columns of the `people` tab (`TRUE`/`FALSE`; blank means the defaults, for people who joined before the choice existed).
+
+**Sent at once**, because someone is waiting for them: sign-in links, approval requests and "You're in", the contacts email a new organiser gets (every teacher and learner with their address, for scheduling), and the invitation for a session less than a day away (in Bcc to everyone who wants sessions, addressed to you, so they see your address but not each other's). The page never shows email addresses, because without passwords anything on the page is readable by anyone; organisers get them by email instead.
+
+Gmail limits how many recipients a script may email per day: 100 on a personal account, 1500 on Google Workspace (Google's quotas page; check yours). The morning email and the short-notice invitation always leave 20 of the day's allowance for sign-in links, approvals and the other one-to-one emails. When the limit is reached:
+- The morning email is not sent; the news waits for the next morning.
+- A short-notice invitation: nothing is published, and the organiser sees why.
 - *Contacts*: the person does not become organiser, and sees why.
-- *New sign-up*: the sign-up still counts; the notice is lost.
 
 Skipped sends are logged under **Executions** in the Apps Script editor.
 

@@ -4,6 +4,8 @@
  * Data lives in the Google Sheet this script is attached to, in these tabs
  * (created automatically on first use):
  *   allowed : email | note | added   (the invite list, kept by hand: only these addresses can sign in)
+ *   outbox  : kind | ref | name | detail | created   (news for the 8:00 email, see sendDigest: ready, published,
+ *             signup, help, task; emptied once sent)
  *   tasks   : id | title | description | added   (things the host needs help with; members see them)
  *   helpers : taskId | name | added   (who said they will help with a task)
  *   requests : token | email | approver | intro | created | status   (approval requests from verified newcomers;
@@ -44,6 +46,7 @@ const SHEETS = {
   allowed: ['email', 'note', 'added'],
   requests: ['token', 'email', 'approver', 'intro', 'created', 'status'],
   tasks: ['id', 'title', 'description', 'added'],
+  outbox: ['kind', 'ref', 'name', 'detail', 'created'],
   helpers: ['taskId', 'name', 'added'],
   logins: ['token', 'email', 'created'],
   keys: ['key', 'email', 'created'],
@@ -367,7 +370,9 @@ function addTask(key, title, description) {
     host_(key);
     title = clean_(title);
     if (!title || title.length > 40) throw new Error('Task: up to 40 characters, please.');
-    sheet_('tasks').appendRow([Utilities.getUuid().slice(0, 8), safe_(title), safe_(String(description || '').trim().slice(0, 400)), new Date()]);
+    const id = Utilities.getUuid().slice(0, 8);
+    sheet_('tasks').appendRow([id, safe_(title), safe_(String(description || '').trim().slice(0, 400)), new Date()]);
+    queue_('task', id);   // the ad goes out in the morning email
   });
 }
 
@@ -381,10 +386,7 @@ function removeTask(key, taskId) {
   });
 }
 
-/**
- * "I'll help", tapped again to take it back. Each new helper emails the host with their name and
- * address; the email goes first, so a failed one leaves no helper the host does not know about.
- */
+/** "I'll help", tapped again to take it back. New helpers are in the host's morning email, with their address. */
 function helpTask(key, taskId) {
   return locked_(key, () => {
     const who = me_(key);
@@ -392,9 +394,8 @@ function helpTask(key, taskId) {
     if (!task) throw new Error('That task no longer exists.');
     const mine = rows_('helpers').find(h => String(h.taskId) === String(taskId) && key_(h.name) === key_(who));
     if (mine) { sheet_('helpers').deleteRow(mine._row); return; }
-    mailTo_([Session.getEffectiveUser().getEmail()], who + ' will help with "' + task.title + '"',
-      who + ' <' + emailOf_(who) + '> will help with "' + task.title + '".\n\n' + ScriptApp.getService().getUrl() + '\n');
     sheet_('helpers').appendRow([String(taskId), safe_(who), new Date()]);
+    queue_('help', taskId, who);
   });
 }
 
@@ -435,12 +436,14 @@ function publish(key, skillId, when, host, zoom) {
     if (host.length < 2 || host.length > 40) throw new Error('Host: 2–40 characters, please.');
     zoom = clean_(zoom);
     if (!/^https:\/\/\S+$/.test(zoom)) throw new Error('The Zoom link should start with https://');
-    const skill = rows_('skills').find(k => String(k.id) === String(skillId));
-    const day = Utilities.formatDate(t, Session.getScriptTimeZone(), 'EEEE d MMMM yyyy, HH:mm z');
-    mailAll_(subscribers_('published', skillId), (s.published ? 'Changed: ' : 'Invitation: ') + '"' + skill.title + '" on ' + day,
-      (s.published ? 'The session has changed. ' : '') + 'You are invited to "' + skill.title + '".\n\n'
-        + 'When: ' + day + '\nHosted by: ' + host + '\nJoin on Zoom: ' + zoom + '\n\n'
-        + 'Who teaches and who signed up: ' + ScriptApp.getService().getUrl() + '\n');
+    if (t - new Date() < 864e5) {   // within a day: the morning email could come too late, so email at once
+      const skill = rows_('skills').find(k => String(k.id) === String(skillId));
+      const day = Utilities.formatDate(t, Session.getScriptTimeZone(), 'EEEE d MMMM yyyy, HH:mm z');
+      mailAll_(subscribers_('published', skillId), (s.published ? 'Changed: ' : 'Invitation: ') + '"' + skill.title + '" on ' + day,
+        (s.published ? 'The session has changed. ' : '') + 'You are invited to "' + skill.title + '".\n\n'
+          + 'When: ' + day + '\nHosted by: ' + host + '\nJoin on Zoom: ' + zoom + '\n\n'
+          + 'Who teaches and who signed up: ' + ScriptApp.getService().getUrl() + '\n');
+    } else queue_('published', skillId, '', s.published ? 'changed' : 'new');
     saveSession_(skillId, { checks: s.checks, when: t.toISOString(), host, zoom, published: true });
   });
 }
@@ -533,24 +536,14 @@ function sendContacts_(who, skillId) {
   mailTo_([emailOf_(who)], 'Contacts for "' + skill.title + '"',
     'Thank you for organising "' + skill.title + '". Here is everyone signed up, to schedule the session with them.\n\n'
       + 'Teaching:\n' + list('teach') + '\n\nLearning:\n' + list('learn') + '\n\n'
-      + 'Anyone who signs up later is emailed to you too.\n' + ScriptApp.getService().getUrl() + '\n');
+      + 'Anyone who signs up later is in your morning email.\n' + ScriptApp.getService().getUrl() + '\n');
 }
 
-/**
- * Tell the skill's organisers (except the person themselves) about a new teacher or learner. A failed
- * email never fails the sign-up; it is logged under Executions.
- */
+/** A new teacher or learner is news for the skill's organisers (except the person themselves), in the morning email. */
 function tellOrganisers_(who, skillId, role) {
+  // only those organising now: anyone who starts later gets this person in their contacts email
   const organisers = rows_('links').filter(l => String(l.skillId) === String(skillId) && l.role === 'organize' && key_(l.name) !== key_(who));
-  if (!organisers.length) return;
-  const skill = rows_('skills').find(k => String(k.id) === String(skillId));
-  const what = role === 'teach' ? 'can teach' : 'wants to learn';
-  try {
-    mailTo_(organisers.map(l => emailOf_(l.name)), 'New sign-up for "' + skill.title + '": ' + who + ' ' + what,
-      who + ' <' + emailOf_(who) + '> ' + what + ' "' + skill.title + '".\n\n' + ScriptApp.getService().getUrl() + '\n');
-  } catch (e) {
-    console.error('Organisers of skill ' + skillId + ' not told about ' + who + ': ' + e.message);
-  }
+  if (organisers.length) queue_('signup', skillId, who, role + ':' + organisers.map(l => String(l.name)).join('\n'));
 }
 
 const emailOf_ = name => String((findPerson_(name) || {}).email || '');
@@ -564,24 +557,15 @@ function ripe_(skillId) {
 }
 
 /**
- * The first time a skill is ripe, email everyone who signed up (in Bcc, so nobody sees the others'
+ * The first time a skill is ripe, it is news for the morning email who signed up (in Bcc, so nobody sees the others'
  * addresses). Once per skill, even if it drops below and becomes ripe again. A failed send (e.g. the
  * daily quota) never fails the tap that triggered it; the skill is then not marked, so the next tap
  * on it tries again.
  */
 function notifyRipe_(skillId) {
   if (!ripe_(skillId) || rows_('notified').some(n => String(n.skillId) === String(skillId))) return;
-  const skill = rows_('skills').find(s => String(s.id) === String(skillId));
-  const teachers = rows_('links').filter(l => String(l.skillId) === String(skillId) && l.role === 'teach').map(l => String(l.name));
-  const learners = rows_('links').filter(l => String(l.skillId) === String(skillId) && l.role === 'learn').length;
-  try {
-    mailAll_(subscribers_('ready', skillId), '"' + skill.title + '" is ready for a session',
-      '"' + skill.title + '" has ' + teachers.join(', ') + ' to teach and ' + learners + ' people who want to learn.\n\n'
-        + 'Want to join, or to organise the session? Open the page and tap the skill:\n' + ScriptApp.getService().getUrl() + '\n');
-    sheet_('notified').appendRow([String(skillId), new Date()]);
-  } catch (e) {
-    console.error('No ripe email for skill ' + skillId + ': ' + e.message);
-  }
+  sheet_('notified').appendRow([String(skillId), new Date()]);
+  queue_('ready', skillId);
 }
 
 /** One email to these addresses (they see each other). Throws if it cannot go out. */
@@ -620,6 +604,91 @@ function mailAll_(emails, subject, body) {
     to: Session.getEffectiveUser().getEmail(),   // the organiser, who deployed the app
     bcc: emails.join(','), name: 'girls* learn from girls*', subject, body,
   });
+}
+
+// ---------- the morning email ----------
+
+const DIGEST_SUBJECT = 'News from girls* learn from girls*';
+
+/** Save a piece of news for the next morning email. */
+function queue_(kind, ref, name, detail) {
+  sheet_('outbox').appendRow([kind, String(ref), safe_(name || ''), detail || '', new Date()]);
+}
+
+/**
+ * Run every morning at 8 by a trigger (setupDigest). Each approved person gets one email with the news
+ * for them, by their email choices; nobody with no news gets one. The outbox is emptied once sent. If
+ * the emails would dip into MAIL_RESERVE, nothing is sent and the news waits for the next morning.
+ * Calling it early only sends the news early: nothing is ever sent twice.
+ */
+function sendDigest() {
+  withLock_(() => {
+    const items = rows_('outbox');
+    if (!items.length) return;
+    const of = kind => items.filter(i => i.kind === kind);
+    const uniq = list => list.filter((x, i) => list.indexOf(x) === i);
+    const skill = id => rows_('skills').find(k => String(k.id) === String(id));
+    const task = id => rows_('tasks').find(t => String(t.id) === String(id));
+    const links = rows_('links');
+    const inSkill = (id, role) => links.filter(l => String(l.skillId) === String(id) && (!role || l.role === role)).map(l => String(l.name));
+    const tz = Session.getScriptTimeZone();
+    const url = ScriptApp.getService().getUrl();
+    const mails = [];
+    rows_('people').filter(p => allowed_(p.email)).forEach(p => {
+      const me = String(p.name), mine = id => inSkill(id).some(n => key_(n) === key_(me));
+      const wants = (kind, id) => wants_(p, kind) && (!wants_(p, 'mine') || mine(id));
+      const lines = [];
+      uniq(of('ready').map(i => String(i.ref))).forEach(id => {
+        const k = skill(id);
+        if (!k || past_(id) || !wants('ready', id)) return;
+        const t = inSkill(id, 'teach');
+        lines.push('"' + k.title + '" is ready for a session: ' + t.join(', ') + (t.length > 1 ? ' teach, ' : ' teaches, ')
+          + inSkill(id, 'learn').length + ' want to learn.');
+      });
+      uniq(of('published').map(i => String(i.ref))).forEach(id => {
+        const k = skill(id), x = currentSession_(id);
+        if (!k || !x.published || new Date(x.when) <= new Date() || !wants('published', id)) return;
+        const day = Utilities.formatDate(new Date(x.when), tz, 'EEEE d MMMM yyyy, HH:mm z');
+        const isNew = of('published').some(i => String(i.ref) === id && i.detail === 'new');
+        lines.push((isNew ? 'Session: "' + k.title + '" on ' : 'Changed: "' + k.title + '" now on ') + day
+          + ', hosted by ' + x.host + '. Zoom: ' + x.zoom);
+      });
+      of('signup').forEach(i => {
+        const k = skill(i.ref);
+        const [role, to] = String(i.detail).split(':');
+        if (!k || !to.split('\n').some(n => key_(n) === key_(me))) return;
+        lines.push('For "' + k.title + '", which you organise: ' + i.name + ' <' + emailOf_(i.name) + '> '
+          + (role === 'teach' ? 'can teach.' : 'wants to learn.'));
+      });
+      if (isHost_(p.email)) {
+        uniq(of('help').map(i => i.ref + '\n' + i.name)).forEach(x => {
+          const [id, who] = x.split('\n'), t = task(id);
+          if (!t || !rows_('helpers').some(h => String(h.taskId) === id && key_(h.name) === key_(who))) return;   // taken back
+          lines.push(who + ' <' + emailOf_(who) + '> will help with "' + t.title + '".');
+        });
+      } else if (wants_(p, 'ready') || wants_(p, 'published')) {   // ads are for everyone who gets any news
+        uniq(of('task').map(i => String(i.ref))).forEach(id => {
+          const t = task(id);
+          if (t) lines.push('Help wanted: "' + t.title + '".' + (t.description ? ' ' + t.description : ''));
+        });
+      }
+      if (lines.length) mails.push({ to: String(p.email), body: 'Good morning! Here is the news for you:\n\n'
+        + lines.map(l => '• ' + l).join('\n') + '\n\nOpen the board: ' + url + '\nTo change which emails you get, use the 👤 button there.\n' });
+    });
+    if (MailApp.getRemainingDailyQuota() < mails.length + MAIL_RESERVE) {
+      console.error('Morning email postponed: not enough of the daily email allowance left.');
+      return;
+    }
+    mails.forEach(m => mailTo_([m.to], DIGEST_SUBJECT, m.body));
+    items.map(i => i._row).sort((a, b) => b - a).forEach(r => sheet_('outbox').deleteRow(r));
+  });
+}
+
+/** Run once from the Apps Script editor after deploying: sends the morning email daily at 8. */
+function setupDigest() {
+  if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'sendDigest')) return 'already set up';
+  ScriptApp.newTrigger('sendDigest').timeBased().everyDays(1).atHour(8).create();
+  return 'set up: daily at 8';
 }
 
 // ---------- helpers ----------

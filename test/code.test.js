@@ -44,7 +44,8 @@ function summary(ctx, gas, viewer) {
     skills: s.skills.map(k => `${k.title} (${cat(k.categoryId)})`),
     links: s.links.map(l => `${title(l.skillId)}:${l.name}:${l.role}`),
     categories: s.categories.map(c => `${c.id}:${c.name}`),
-    mails: board(gas).map(m => `${m.subject} -> ${m.to}` + (m.bcc ? ` | ${m.bcc}` : '')),
+    mails: board(gas).map(m => m.subject === DIGEST ? `digest -> ${m.to}: ` + m.body.split('\n').filter(l => l.startsWith('• ')).map(l => l.slice(2)).join(' | ')
+      : `${m.subject} -> ${m.to}` + (m.bcc ? ` | ${m.bcc}` : '')),
     lastMail: (board(gas).at(-1) || {}).body,
     sessions: s.sessions.map(x => `${title(x.skillId)}:${x.checks.join(',')}:${x.when}:${x.host}:${x.zoom}:${x.published ? 'published' : 'draft'}`),
     tasks: (s.tasks || []).map(t => `${t.title}:${t.helpers.join('+')}`),
@@ -61,6 +62,11 @@ const ripeR = [...people, ['addSkill', 'Anna', 'R', '', 'teach', 'c2'],
 const R = 'R (Coding)';
 const rLinks = ['R:Anna:teach', 'R:Bea:learn', 'R:Chiara:learn', 'R:Dana:learn'];
 const everyone = 'organiser@x.org | anna@x.org,bea@x.org,chiara@x.org,dana@x.org,eli@x.org';
+// The morning email: one per person with news. D(address, ...items) is how a case expects one.
+const DIGEST = 'News from girls* learn from girls*';
+const D = (to, ...items) => `digest -> ${to}: ${items.join(' | ')}`;
+const toAll = (...items) => ['anna', 'bea', 'chiara', 'dana', 'eli'].map(n => D(n + '@x.org', ...items));
+const RL = '"R" is ready for a session: Anna teaches, 3 want to learn.';
 
 const CASES = [
   // identity: names are unique keys, case- and space-insensitive
@@ -125,60 +131,57 @@ const CASES = [
     steps: [anna, bea, ['addSkill', 'Anna', 'R', '', 'teach', 'c2'], ['toggle', 'Bea', '00000001', 'learn'], ['removeSkill', 'Anna', '00000001']],
     error: /Others have joined/ },
 
-  // ripe (1 teacher + 3 learners): one email to everyone who signed up, and the skill can be organised
-  { name: 'a skill becoming ripe emails everyone once, even if it ripens again',
-    steps: [...ripeR, ['toggle', 'Dana', '00000001', 'learn'], ['toggle', 'Dana', '00000001', 'learn']],
-    expect: { people: people.map(p => p[1]), skills: [R], links: ['R:Anna:teach', 'R:Bea:learn', 'R:Chiara:learn', 'R:Dana:learn'],
-      mails: ['"R" is ready for a session -> ' + everyone] } },
-  { name: 'a skill one learner short sends no email', steps: ripeR.slice(0, -1),
+  // ripe (1 teacher + 3 learners): news for the morning email, and the skill can be organised
+  { name: 'a ripe skill waits for the morning email', steps: ripeR,
+    expect: { people: people.map(p => p[1]), skills: [R], links: rLinks, mails: [] } },
+  { name: 'the morning email tells everyone who wants it, once, even if the skill ripens again; no news, no email',
+    steps: [...ripeR, ['toggle', 'Dana', '00000001', 'learn'], ['toggle', 'Dana', '00000001', 'learn'], ['digest'], ['digest']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: rLinks, mails: toAll(RL) } },
+  { name: 'a skill one learner short is no news', steps: [...ripeR.slice(0, -1), ['digest']],
     expect: { people: people.map(p => p[1]), skills: [R], links: rLinks.slice(0, -1), mails: [] } },
-  { name: 'out of email quota: the tap still counts, and the next tap sends it',
-    steps: [...ripeR.slice(0, -1), ['quota', 0], ripeR.at(-1), ['quota', 100], ['toggle', 'Eli', '00000001', 'learn']],
-    expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:learn'],
-      mails: ['"R" is ready for a session -> ' + everyone] } },
-  { name: 'emails to everyone leave a reserve for sign-in links and approvals',
-    steps: [...ripeR.slice(0, -1), ['quota', 25], ripeR.at(-1), ['join', 'Fatma', 'fatma@x.org']],   // 6 recipients fit in 25, but not with 20 kept back
-    expect: { people: [...people.map(p => p[1]), 'Fatma'], skills: [R], links: rLinks, mails: [] } },
+  { name: 'a morning email that would dip into the reserve is not sent',   // 5 recipients + 20 kept back > 24
+    steps: [...ripeR, ['quota', 24], ['digest']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: rLinks, mails: [] } },
+  { name: '... and goes out the next morning instead',
+    steps: [...ripeR, ['quota', 24], ['digest'], ['quota', 100], ['digest']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: rLinks, mails: toAll(RL) } },
   { name: 'anyone can organise a ripe skill', steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize']],
     expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'] } },
   { name: 'a skill that is not ripe cannot be organised', steps: [...ripeR.slice(0, -1), ['toggle', 'Eli', '00000001', 'organize']],
     error: /ready for a session/ },
   // email choices: the ready email and the invitation reach only those who want them
-  { name: 'emails follow each person\'s choices: off, on, or only for their own skills',
+  { name: 'the morning email follows each person\'s choices: off, on, or only for their own skills',
     steps: [...people, ['join', 'Fatma', 'fatma@x.org', true, true, true],        // Fatma: only her own skills (she is in none)
       ['setPrefs', 'Eli', false, true, false], ['setPrefs', 'Dana', true, true, true], ['setPrefs', 'Bea', true, false, false],
       ...ripeR.slice(people.length), ['toggle', 'Eli', '00000001', 'organize'],
-      ...['date', 'format', 'zoom'].map(i => ['check', 'Eli', '00000001', i, true]), ['publish', 'Eli', '00000001', '2099-01-02T10:00:00.000Z', 'Eli', 'https://zoom.us/j/1']],
+      ...['date', 'format', 'zoom'].map(i => ['check', 'Eli', '00000001', i, true]), ['publish', 'Eli', '00000001', '2099-01-02T10:00:00.000Z', 'Eli', 'https://zoom.us/j/1'], ['digest']],
     expect: { people: [...people.map(p => p[1]), 'Fatma'], skills: [R], links: [...rLinks, 'R:Eli:organize'],
-      mails: ['"R" is ready for a session -> organiser@x.org | anna@x.org,bea@x.org,chiara@x.org,dana@x.org',   // not Eli (off), not Fatma (not hers)
-        'Contacts for "R" -> eli@x.org',
-        'Invitation: "R" on 2099-01-02T10:00 -> organiser@x.org | anna@x.org,chiara@x.org,dana@x.org,eli@x.org'] } },   // not Bea (off)
+      mails: ['Contacts for "R" -> eli@x.org', ...(pub => [D('anna@x.org', RL, pub), D('bea@x.org', RL),   // Bea: sessions off
+        D('chiara@x.org', RL, pub), D('dana@x.org', RL, pub), D('eli@x.org', pub)])(   // Eli: ready off. Fatma: not hers, nothing
+        'Session: "R" on 2099-01-02T10:00, hosted by Eli. Zoom: https://zoom.us/j/1')] } },
   { name: 'people from before the email choice get both emails, and can change it',
     steps: [['sheetInit', 'people', [['name', 'email', 'joined'], ['Eli', 'eli@x.org', '2026-01-01']]],
       ['sheetInit', 'allowed', [['email', 'note', 'added'], ['eli@x.org', 'retreat', '2026-01-01']]], ...people.slice(0, 4),
-      ...ripeR.slice(people.length), ['setPrefs', 'Eli', false, false, false], ['toggle', 'Anna', '00000001', 'organize'],
-      ...['date', 'format', 'zoom'].map(i => ['check', 'Anna', '00000001', i, true]), ['publish', 'Anna', '00000001', '2099-01-02T10:00:00.000Z', 'Anna', 'https://zoom.us/j/1']],
+      ...ripeR.slice(people.length), ['digest'], ['setPrefs', 'Eli', false, false, false], ['toggle', 'Anna', '00000001', 'organize'],
+      ...['date', 'format', 'zoom'].map(i => ['check', 'Anna', '00000001', i, true]), ['publish', 'Anna', '00000001', '2099-01-02T10:00:00.000Z', 'Anna', 'https://zoom.us/j/1'], ['digest']],
     expect: { people: ['Eli', 'Anna', 'Bea', 'Chiara', 'Dana'], skills: [R], links: [...rLinks, 'R:Anna:organize'],
-      mails: ['"R" is ready for a session -> organiser@x.org | eli@x.org,anna@x.org,bea@x.org,chiara@x.org,dana@x.org',
-        'Contacts for "R" -> anna@x.org', 'Invitation: "R" on 2099-01-02T10:00 -> organiser@x.org | anna@x.org,bea@x.org,chiara@x.org,dana@x.org'] } },
+      mails: [...['eli', 'anna', 'bea', 'chiara', 'dana'].map(n => D(n + '@x.org', RL)), 'Contacts for "R" -> anna@x.org',
+        ...['anna', 'bea', 'chiara', 'dana'].map(n => D(n + '@x.org', 'Session: "R" on 2099-01-02T10:00, hosted by Anna. Zoom: https://zoom.us/j/1'))] } },
 
-  // organisers get the teachers' and learners' addresses by email, and later sign-ups as they come
-  { name: 'a new organiser is emailed everyone signed up, with addresses', steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize']],
+  // organisers get the teachers' and learners' addresses at once, and later sign-ups in the morning email
+  { name: 'a new organiser is emailed everyone signed up, with addresses, at once', steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize']],
     expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'],
-      mails: ['"R" is ready for a session -> ' + everyone, 'Contacts for "R" -> eli@x.org'],
+      mails: ['Contacts for "R" -> eli@x.org'],
       lastMail: 'Thank you for organising "R". Here is everyone signed up, to schedule the session with them.\n\nTeaching:\nAnna <anna@x.org>\n\n'
-        + 'Learning:\nBea <bea@x.org>\nChiara <chiara@x.org>\nDana <dana@x.org>\n\nAnyone who signs up later is emailed to you too.\nhttps://script.google.com/macros/s/x/exec\n' } },
-  { name: "a later sign-up emails the other organisers, not the person herself",
-    steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize'], ['toggle', 'Anna', '00000001', 'organize'], ['toggle', 'Eli', '00000001', 'learn']],
+        + 'Learning:\nBea <bea@x.org>\nChiara <chiara@x.org>\nDana <dana@x.org>\n\nAnyone who signs up later is in your morning email.\nhttps://script.google.com/macros/s/x/exec\n' } },
+  { name: "a later sign-up is in the other organisers' morning email, not the person's own",
+    steps: [...ripeR, ['digest'], ['toggle', 'Eli', '00000001', 'organize'], ['toggle', 'Anna', '00000001', 'organize'], ['toggle', 'Eli', '00000001', 'learn'], ['digest']],
     expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize', 'R:Anna:organize', 'R:Eli:learn'],
-      mails: ['"R" is ready for a session -> ' + everyone, 'Contacts for "R" -> eli@x.org', 'Contacts for "R" -> anna@x.org',
-        'New sign-up for "R": Eli wants to learn -> anna@x.org'] } },
+      mails: [...toAll(RL), 'Contacts for "R" -> eli@x.org', 'Contacts for "R" -> anna@x.org',
+        D('anna@x.org', 'For "R", which you organise: Eli <eli@x.org> wants to learn.')] } },
   { name: 'if the contacts cannot be emailed, nobody becomes organiser',
     steps: [...ripeR, ['quota', 0], ['try', 'toggle', 'Eli', '00000001', 'organize']],
     expect: { people: people.map(p => p[1]), skills: [R], links: rLinks } },
-  { name: 'if the organisers cannot be emailed, the sign-up still counts',
-    steps: [...ripeR, ['toggle', 'Eli', '00000001', 'organize'], ['quota', 0], ['toggle', 'Bea', '00000001', 'teach']],
-    expect: { people: people.map(p => p[1]), skills: [R], links: ['R:Anna:teach', 'R:Chiara:learn', 'R:Dana:learn', 'R:Eli:organize', 'R:Bea:teach'] } },
   { name: 'a new skill cannot be organised', steps: [anna, ['addSkill', 'Anna', 'R', '', 'organize', 'c2']], error: /ready for a session/ },
 
   // sessions: organisers tick the checklist, then publish; a past session is inactive until reactivated
@@ -188,16 +191,23 @@ const CASES = [
     const when = '2099-01-02T10:00:00.000Z', zoom = 'https://zoom.us/j/1';
     const held = ['sheetEdit', 'sessions', '00000001', 'when', '2000-01-01T10:00:00.000Z'];   // the date has passed
     const base = { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'] };
-    const ripeMail = '"R" is ready for a session -> ' + everyone;
     const contacts = 'Contacts for "R" -> eli@x.org';   // Eli becoming organiser
+    const soon = new Date(Date.now() + 3 * 3600e3).toISOString();   // within a day: emailed at once
+    const PUB = d => `Session: "R" on ${d}, hosted by Fatma. Zoom: ${zoom}`;
     return [
-      { name: 'publishing emails everyone the invitation; an update emails the change',
-        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], ['publish', 'Eli', '00000001', '2099-01-03T10:00:00.000Z', 'Fatma', zoom]],
+      { name: 'a session days ahead is in the morning email; a change after that is too',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], ['digest'], ['publish', 'Eli', '00000001', '2099-01-03T10:00:00.000Z', 'Fatma', zoom], ['digest']],
         expect: { ...base, sessions: [`R:date,format,zoom:2099-01-03T10:00:00.000Z:Fatma:${zoom}:published`],
-          mails: [ripeMail, contacts, `Invitation: "R" on 2099-01-02T10:00 -> ${everyone}`, `Changed: "R" on 2099-01-03T10:00 -> ${everyone}`] } },
-      { name: 'if the invitation cannot be emailed, nothing is published',
-        steps: [...org, ...tick, ['quota', 0], ['try', 'publish', 'Eli', '00000001', when, 'Fatma', zoom]],
-        expect: { ...base, sessions: ['R:date,format,zoom::::draft'], mails: [ripeMail, contacts] } },
+          mails: [contacts, ...toAll(RL, PUB('2099-01-02T10:00')), ...toAll(`Changed: "R" now on 2099-01-03T10:00, hosted by Fatma. Zoom: ${zoom}`)] } },
+      { name: 'changes before the morning are one item, with the latest details',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], ['publish', 'Eli', '00000001', '2099-01-03T10:00:00.000Z', 'Fatma', zoom], ['digest']],
+        expect: { ...base, sessions: [`R:date,format,zoom:2099-01-03T10:00:00.000Z:Fatma:${zoom}:published`], mails: [contacts, ...toAll(RL, PUB('2099-01-03T10:00'))] } },
+      { name: 'a session within a day is emailed at once',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', soon, 'Fatma', zoom]],
+        expect: { ...base, sessions: [`R:date,format,zoom:${soon}:Fatma:${zoom}:published`], mails: [contacts, `Invitation: "R" on ${soon.slice(0, 16)} -> ${everyone}`] } },
+      { name: 'if that email would dip into the reserve, nothing is published',   // 5 recipients + 1 + 20 kept back > 25
+        steps: [...org, ...tick, ['quota', 25], ['try', 'publish', 'Eli', '00000001', soon, 'Fatma', zoom]],
+        expect: { ...base, sessions: ['R:date,format,zoom::::draft'], mails: [contacts] } },
       { name: 'unticking takes the item off', steps: [...org, ...tick.slice(0, 2), ['check', 'Eli', '00000001', 'date', false]],
         expect: { ...base, sessions: ['R:format::::draft'] } },
       { name: 'only an organiser can tick', steps: [...org, ['check', 'Bea', '00000001', 'date', true]], error: /Only the organisers/ },
@@ -216,36 +226,34 @@ const CASES = [
         steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['toggle', 'Eli', '00000001', 'teach']], error: /over/ },
       { name: 'a past session is inactive: adding its title does not join it',
         steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['addSkill', 'Eli', 'r', '', 'learn', 'c2']], error: /over/ },
-      { name: 'reactivating clears the session and everyone; ripening again emails again',
-        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['reactivate', 'Bea', '00000001', 'learn'],
-          ['toggle', 'Anna', '00000001', 'teach'], ...['Chiara', 'Dana'].map(n => ['toggle', n, '00000001', 'learn'])],
-        expect: { ...base, links: ['R:Bea:learn', 'R:Anna:teach', 'R:Chiara:learn', 'R:Dana:learn'], sessions: [], mails: [ripeMail, contacts, `Invitation: "R" on 2099-01-02T10:00 -> ${everyone}`, ripeMail],
+      { name: 'reactivating clears the session and everyone; ripening again is news again',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], ['digest'], held, ['reactivate', 'Bea', '00000001', 'learn'],
+          ['toggle', 'Anna', '00000001', 'teach'], ...['Chiara', 'Dana'].map(n => ['toggle', n, '00000001', 'learn']), ['digest']],
+        expect: { ...base, links: ['R:Bea:learn', 'R:Anna:teach', 'R:Chiara:learn', 'R:Dana:learn'], sessions: [], mails: [contacts, ...toAll(RL, PUB('2099-01-02T10:00')), ...toAll(RL)],
           history: ['R:2000-01-01T10:00:00.000Z taught Anna organised Eli learned Bea,Chiara,Dana'] } },
     ];
   })(),
 
-  // admin tasks: the host posts them; members say they'll help, and each new helper emails the host
+  // admin tasks: the host posts them; members say they'll help, and the host hears in the morning email
   ...(() => {
     const host = ['join', 'Host', 'organiser@x.org'];   // the account the app runs as (Session.getEffectiveUser)
     const post = ['addTask', 'Host', 'Book the room', 'For the next retreat'];
+    const HW = 'Help wanted: "Book the room". For the next retreat';   // the ad, in every member's morning email
     const base = { people: ['Host', 'Anna', 'Bea'], skills: [], links: [] };
     return [
-      { name: 'the host posts a task; several members help; each new helper emails the host with their address',
-        steps: [host, anna, bea, post, ['helpTask', 'Anna', 'T1'], ['helpTask', 'Bea', 'T1']],
+      { name: 'the host posts a task; several members help; the offers are in the host\'s morning email, with addresses',
+        steps: [host, anna, bea, post, ['helpTask', 'Anna', 'T1'], ['helpTask', 'Bea', 'T1'], ['digest']],
         expect: { ...base, tasks: ['Book the room:Anna+Bea'],
-          mails: ['Anna will help with "Book the room" -> organiser@x.org', 'Bea will help with "Book the room" -> organiser@x.org'],
-          lastMail: 'Bea <bea@x.org> will help with "Book the room".\n\nhttps://script.google.com/macros/s/x/exec\n' } },
-      { name: 'tapping again takes the offer back, without an email',
-        steps: [host, anna, bea, post, ['helpTask', 'Anna', 'T1'], ['helpTask', 'Anna', 'T1']],
-        expect: { ...base, tasks: ['Book the room:'], mails: ['Anna will help with "Book the room" -> organiser@x.org'] } },
+          mails: [D('organiser@x.org', 'Anna <anna@x.org> will help with "Book the room".', 'Bea <bea@x.org> will help with "Book the room".'),
+            D('anna@x.org', HW), D('bea@x.org', HW)] } },
+      { name: 'an offer taken back before the morning is no news; no ad for people with every email off',
+        steps: [host, anna, bea, ['setPrefs', 'Bea', false, false, false], post, ['helpTask', 'Anna', 'T1'], ['helpTask', 'Anna', 'T1'], ['digest']],
+        expect: { ...base, tasks: ['Book the room:'], mails: [D('anna@x.org', HW)] } },
       { name: 'only the host posts tasks', steps: [host, anna, ['addTask', 'Anna', 'Book the room', '']], error: /Only the host/ },
       { name: 'only the host removes a task', steps: [host, anna, post, ['removeTask', 'Anna', 'T1']], error: /Only the host/ },
       { name: 'the host removes a task, helpers and all',
         steps: [host, anna, post, ['helpTask', 'Anna', 'T1'], ['removeTask', 'Host', 'T1']],
         expect: { people: ['Host', 'Anna'], skills: [], links: [], tasks: [] } },
-      { name: 'if the host cannot be emailed, the offer is not saved',
-        steps: [host, anna, post, ['quota', 0], ['try', 'helpTask', 'Anna', 'T1']],
-        expect: { people: ['Host', 'Anna'], skills: [], links: [], tasks: ['Book the room:'] } },
     ];
   })(),
 
@@ -292,6 +300,7 @@ for (const c of CASES) {
         if (fn === 'sheetEdit') rows[i][rows[0].indexOf(col)] = value; else rows.splice(i, 1);
         gas.CacheService.getScriptCache().remove('state');     // like the 60 s cache expiring
       } else if (fn === 'quota') gas.mail.quota = args[0];
+      else if (fn === 'digest') ctx.sendDigest();                // the 8:00 trigger
       else if (fn === 'try') {                                  // a call that fails; the case checks what it left behind
         try { call(...args); } catch (e) { /* expected */ }
         gas.CacheService.getScriptCache().remove('state');     // a failed write keeps the cache; look at the sheet itself
@@ -438,3 +447,4 @@ test('emails never reach the page', () => {
   assert.ok(!ctx.getState(key).includes('anna@x.org') && !ctx.getState('').includes('anna@x.org'));
   assert.strictEqual(gas.book.people.rows[1][1], 'anna@x.org'); // but they are in the sheet
 });
+
