@@ -14,7 +14,8 @@
  *   keys    : key | email | created   (one per signed-in browser. Every call sends its key and the server
  *             finds the person from it, never from a name the page sends. Delete a row to sign that
  *             browser out; taking an address off the allowed tab signs it out everywhere)
- *   people : name | email | joined | ready | published | mine   (name and email are both unique; people
+ *   people : name | email | joined | ready | published | mine | agreed   (agreed = when they accepted the code of
+ *            conduct, at registration. Name and email are both unique; people
  *            sign in with a link emailed to them, the page shows the name. ready/published/mine = which emails
  *            they want, see wants_; blank = the defaults, for people who joined before the choice existed)
  *   skills : id | title | description | categoryId | addedBy | added
@@ -36,7 +37,7 @@
  */
 
 const SHEETS = {
-  people: ['name', 'email', 'joined', 'ready', 'published', 'mine'],
+  people: ['name', 'email', 'joined', 'ready', 'published', 'mine', 'agreed'],
   skills: ['id', 'title', 'description', 'categoryId', 'addedBy', 'added'],
   links: ['skillId', 'name', 'role', 'added'],
   categories: ['id', 'name', 'addedBy', 'added'],
@@ -88,7 +89,8 @@ function doGet() {
 // ---------- reads ----------
 
 // rules the page needs too, so they live in one place
-const rules_ = () => ({ ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIES, prefDefaults: PREF_DEFAULTS });
+const rules_ = () => ({ ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIES, prefDefaults: PREF_DEFAULTS,
+  adminEmail: Session.getEffectiveUser().getEmail() });   // the contact in the code of conduct
 
 /**
  * The board as a JSON string: ripe rule, categories, names, skills, links, sessions, history. Anyone with
@@ -266,17 +268,18 @@ function prefs(key) {
  * First visit, after the sign-in link: a unique name to show, and which emails to get. The email is the
  * one the link went to. Left out, the choices are PREF_DEFAULTS.
  */
-function join(key, name, ready, published, mine) {
+function join(key, name, agreed, ready, published, mine) {
   return locked_(key, () => {
     name = clean_(name);
     const email = keyEmail_(key);
     if (!email) throw new Error('Please sign in again.');
     if (!allowed_(email)) throw new Error('You can take part once a member approves you.');
+    if (agreed !== true) throw new Error('Please agree to the code of conduct.');
     if (name.length < 2 || name.length > 40) throw new Error('Name: 2–40 characters, please.');
     if (byEmail_(email)) throw new Error('You have already joined.');
     if (findPerson_(name)) throw new Error('"' + name + '" is taken — add an initial or surname.');
     const pick = (v, k) => v === undefined ? PREF_DEFAULTS[k] : !!v;
-    sheet_('people').appendRow([safe_(name), safe_(email), new Date(), pick(ready, 'ready'), pick(published, 'published'), pick(mine, 'mine')]);
+    sheet_('people').appendRow([safe_(name), safe_(email), new Date(), pick(ready, 'ready'), pick(published, 'published'), pick(mine, 'mine'), new Date()]);
   });
 }
 

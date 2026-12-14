@@ -286,7 +286,7 @@ for (const c of CASES) {
       const args = raw.map(sid);
       if (fn === 'join') {                                     // ['join', name, email, ...email choices]
         const [name, email, ...prefs] = args, key = signIn(ctx, gas, email);
-        const r = ctx.join(key, name, ...prefs);
+        const r = ctx.join(key, name, true, ...prefs);   // true: agrees to the code of conduct
         keys[String(name).trim().toLowerCase()] = key;
         return r;
       }
@@ -350,6 +350,14 @@ const SIGN_IN = [
     const bea = signIn(ctx, gas, 'bea@x.org'), zoe = verify(ctx, gas, 'zoe@x.org');
     return [anna, bea, zoe, '', 'made-up'].map(k => { const x = JSON.parse(ctx.getState(k)); return x.access + ':' + x.me; });
   }, ['in:Anna', 'join:', 'pending:', 'out:', 'out:']],   // zoe: verified, not approved yet
+  ['registering needs agreeing to the code of conduct, and records when', (ctx, gas) => {
+    const bea = signIn(ctx, gas, 'bea@x.org');
+    let refused; try { ctx.join(bea, 'Bea', false); } catch (e) { refused = e.message; }
+    ctx.join(bea, 'Bea', true);
+    const row = gas.book.people.rows.find(r => r[0] === 'Bea');
+    const when = row[gas.book.people.rows[0].indexOf('agreed')];   // a Date from Code.gs's own context: instanceof would not match
+    return [refused, typeof (when && when.getTime) === 'function'];
+  }, ['Please agree to the code of conduct.', true]],
   ['signing out ends the key', (ctx, gas, anna) => {
     ctx.signOut(anna); return JSON.parse(ctx.getState(anna)).access;
   }, 'out'],
@@ -371,7 +379,7 @@ function verify(ctx, gas, email) {
 for (const [name, run, want] of SIGN_IN) {
   test('sign-in: ' + name, () => {
     const { ctx, gas } = server();
-    const anna = signIn(ctx, gas, 'anna@x.org'); ctx.join(anna, 'Anna');
+    const anna = signIn(ctx, gas, 'anna@x.org'); ctx.join(anna, 'Anna', true);
     assert.deepStrictEqual(run(ctx, gas, anna), want);
   });
 }
@@ -413,7 +421,7 @@ const APPROVAL = [
 for (const [name, run, want] of APPROVAL) {
   test('approval: ' + name, () => {
     const { ctx, gas } = server();
-    const anna = signIn(ctx, gas, 'anna@x.org'); ctx.join(anna, 'Anna');
+    const anna = signIn(ctx, gas, 'anna@x.org'); ctx.join(anna, 'Anna', true);
     const zoe = verify(ctx, gas, 'zoe@x.org');
     assert.deepStrictEqual(run(ctx, gas, zoe, anna), want);
   });
@@ -422,14 +430,14 @@ for (const [name, run, want] of APPROVAL) {
 test('only members see names, hosts and Zoom links; everyone sees skills and counts', () => {
   const { ctx, gas } = server();
   const key = {};
-  for (const n of ['Anna', 'Bea', 'Chiara', 'Dana', 'Eli']) { key[n] = signIn(ctx, gas, n.toLowerCase() + '@x.org'); ctx.join(key[n], n); }
+  for (const n of ['Anna', 'Bea', 'Chiara', 'Dana', 'Eli']) { key[n] = signIn(ctx, gas, n.toLowerCase() + '@x.org'); ctx.join(key[n], n, true); }
   ctx.addSkill(key.Anna, 'R', '', 'teach', 'c2');
   const id = JSON.parse(ctx.getState(key.Anna)).skills[0].id;
   ['Bea', 'Chiara', 'Dana'].forEach(n => ctx.toggle(key[n], id, 'learn'));
   ctx.toggle(key.Eli, id, 'organize');
   ['date', 'format', 'zoom'].forEach(c => ctx.check(key.Eli, id, c, true));
   ctx.publish(key.Eli, id, '2099-01-02T10:00:00.000Z', 'Fatma', 'https://zoom.us/j/secret');
-  const admin = signIn(ctx, gas, 'admin@x.org'); ctx.join(admin, 'Admin'); ctx.addTask(admin, 'Book the room', '');
+  const admin = signIn(ctx, gas, 'admin@x.org'); ctx.join(admin, 'Admin', true); ctx.addTask(admin, 'Book the room', '');
   const zoe = verify(ctx, gas, 'zoe@x.org');   // verified, waiting for approval
   const view = k => {
     const x = JSON.parse(ctx.getState(k));
@@ -443,7 +451,7 @@ test('only members see names, hosts and Zoom links; everyone sees skills and cou
 
 test('emails never reach the page', () => {
   const { ctx, gas } = server();
-  const key = signIn(ctx, gas, 'anna@x.org'); ctx.join(key, 'Anna');
+  const key = signIn(ctx, gas, 'anna@x.org'); ctx.join(key, 'Anna', true);
   assert.ok(!ctx.getState(key).includes('anna@x.org') && !ctx.getState('').includes('anna@x.org'));
   assert.strictEqual(gas.book.people.rows[1][1], 'anna@x.org'); // but they are in the sheet
 });

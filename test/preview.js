@@ -17,11 +17,11 @@ const K = {};
 ['Anna','Bea','Chiara','Dana','Eli','Fatma','Gina'].forEach(n => {
   requestLink(n.toLowerCase() + '@example.org');
   K[n] = redeem(/\\?login=(\\w+)/.exec(mail.sent[mail.sent.length - 1].body)[1]).key;
-  join(K[n], n);
+  join(K[n], n, true);
 });
 requestLink('admin@x.org');
 K.Admin = redeem(/\\?login=(\\w+)/.exec(mail.sent[mail.sent.length - 1].body)[1]).key;
-join(K.Admin, 'Admin');
+join(K.Admin, 'Admin', true);
 addTask(K.Admin, 'Book a room for the next retreat', 'Call the conference centre and compare two offers.');
 helpTask(K.Anna, JSON.parse(getState(K.Admin)).tasks[0].id);
 const real = { getState, addSkill, toggle, addCategory, check, publish };

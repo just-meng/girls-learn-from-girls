@@ -52,6 +52,9 @@ h1 .l{color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fil
 /* legend sits under the bubbles; bottom padding keeps it clear of the floating + */
 .legends{max-width:1100px;margin:8px auto 0;padding-block:6px 104px;border-top:1px solid var(--hair)}
 .report{margin:14px 0 0;text-align:center;font-size:13px;color:var(--mut)}
+.prose{max-height:80vh;overflow:auto}
+.prose ul,.prose ol{margin:0;padding-left:20px;display:grid;gap:8px}
+.prose p{margin:0}
 .report a{color:var(--ink)}
 #field{position:relative;max-width:1100px;margin:0 auto;min-height:50vh}
 .state{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:24px}
@@ -178,6 +181,7 @@ textarea{min-height:80px;resize:vertical}
 <main id="field" aria-label="Skills, most wanted first"><p class="state" id="fieldState">Loading…</p></main>
 <footer class="legends">
 <div class="legend cats" id="cats" aria-label="Categories"></div>
+<p class="report"><a href="#" data-open="dCoc">Code of conduct</a> · <a href="#" data-open="dPart">How to take part</a></p>
 <p class="report">Something not working, or an idea? <a href="https://github.com/just-meng/skill-exchange/issues" target="_blank" rel="noopener">File an issue on GitHub</a></p>
 </footer>
 <button class="fab" id="addBtn" aria-label="Add a skill" title="Add a skill">+</button>
@@ -200,6 +204,40 @@ textarea{min-height:80px;resize:vertical}
   </div>
   <button class="btn" id="addAsTask" name="role" value="task" formnovalidate hidden style="background:var(--task);color:var(--on-task)">⭐ Post as a task I need help with</button>
 </form></dialog>
+
+<!-- code of conduct, and how to take part -->
+<dialog id="dCoc"><div class="dlg prose">
+  <button type="button" class="x" data-close aria-label="Close">×</button>
+  <h2>Code of conduct</h2>
+  <p>girls* learn from girls* is a space for female, trans, inter and non-binary scientists to learn and grow together. It runs on its members: no one person decides or does everything, and everyone takes part as much as suits them. To keep it safe and good for everyone:</p>
+  <ul>
+    <li><b>Be kind and respectful.</b> Every question and every level of experience is welcome.</li>
+    <li><b>People learn differently.</b> Some need more time, repetition, written notes or breaks; some think out loud, some need quiet. Be mindful of different neurotypes: pace, sensory load and communication styles vary. Ask what helps, explain without judging, and never assume a question is too basic.</li>
+    <li><b>Give each other space.</b> Don't dominate the discussion: let people finish, leave room for quieter voices, and share the time to speak.</li>
+    <li><b>No harassment or discrimination</b> of any kind, including on gender identity and expression, sexual orientation, neurotype, disability, appearance, ethnicity, religion, age or career stage.</li>
+    <li><b>What people share about themselves stays in the session:</b> their situation, struggles, identity, health or career worries.</li>
+    <li><b>What people create belongs to them.</b> Share slides, notes, code or recordings only as their creator allows, and credit them. Don't record a session unless everyone in it agrees.</li>
+    <li><b>What you learn is meant to travel.</b> Share methods, tips and non-personal discussions widely: that's the point.</li>
+    <li><b>Show up or say so.</b> If you signed up to teach, learn or organise and can't make it, let the others know.</li>
+    <li><b>Approve only people you know and trust,</b> and who belong to this space.</li>
+  </ul>
+  <p>If something feels wrong, contact the admin at <a data-admin-email></a>. Reports are confidential. People who break this code can be removed from the board.</p>
+</div></dialog>
+<dialog id="dPart"><div class="dlg prose">
+  <button type="button" class="x" data-close aria-label="Close">×</button>
+  <h2 id="partTitle">How to take part</h2>
+  <p>This board runs on its members. No one person decides or does everything: take part as much as suits you, from just looking around to running the board.</p>
+  <ol>
+    <li>Look around: see which skills are wanted, no registration needed.</li>
+    <li>Register and say what you'd like to learn.</li>
+    <li>Join sessions as a learner.</li>
+    <li>Approve people you know and trust, and invite them.</li>
+    <li>Teach a skill you have.</li>
+    <li>Organise a session: find a date, set up the Zoom, host or find a host.</li>
+    <li>Help with the admin's tasks (the stars).</li>
+    <li>Improve the code, or take over as admin for a while.</li>
+  </ol>
+</div></dialog>
 
 <!-- identity -->
 <dialog id="dWho"><div class="dlg">
@@ -237,6 +275,7 @@ textarea{min-height:80px;resize:vertical}
     <fieldset class="prefs" data-prefs></fieldset>
     <p class="small">Your email is never shown on the page. Organisers of sessions you join get it, to schedule with you.</p>
     <p class="err" id="joinErr" hidden></p>
+    <div class="prefs"><label><input type="checkbox" id="agreeCoc" required>I agree to the&nbsp;<a href="#" data-open="dCoc">code of conduct</a></label></div>
     <button class="btn">Join</button>
   </form>
   <form id="fPrefs" class="dlg" style="padding:0" hidden>
@@ -720,6 +759,13 @@ $('#fAdd').addEventListener('submit', e => {
   });
 });
 
+// ---------- code of conduct, how to take part ----------
+function openInfo(id, welcome) {
+  if (id === 'dPart') $('#partTitle').textContent = welcome ? 'Welcome! Here is how to take part' : 'How to take part';
+  document.querySelectorAll('[data-admin-email]').forEach(a => { const m = (S && S.adminEmail) || ''; a.textContent = m; a.href = 'mailto:' + m; });
+  if (!$('#' + id).open) $('#' + id).showModal();
+}
+
 // ---------- identity dialog ----------
 // Sign in with an email; the page shows the name. Email choices match wants_ in Code.gs.
 const PREFS = [['ready', 'a skill is ready for a session'], ['published', 'a session is published'],
@@ -782,8 +828,8 @@ function identified() {
 $('#fJoin').addEventListener('submit', e => {
   e.preventDefault();
   const btn = e.target.querySelector('button'); btn.disabled = true;
-  api('join', myKey, $('#whoName').value.trim(), ...readPrefs($('#fJoin'))).then(j => {
-    btn.disabled = false; setState(j); identified();
+  api('join', myKey, $('#whoName').value.trim(), $('#agreeCoc').checked, ...readPrefs($('#fJoin'))).then(j => {
+    btn.disabled = false; setState(j); identified(); openInfo('dPart', true);   // a welcome: this board runs on its members
   }).catch(err => { btn.disabled = false; fail('#joinErr', err); });
 });
 $('#noOne').addEventListener('change', e => { $('#askIntro').hidden = !e.target.checked; $('#askMember').disabled = e.target.checked; });
@@ -817,6 +863,7 @@ $('#dWho').addEventListener('close', () => { pending = null; });
 // ---------- wiring ----------
 document.addEventListener('click', e => {
   const t = e.target;
+  const info = t.closest('[data-open]'); if (info) { e.preventDefault(); openInfo(info.dataset.open); return; }
   if (t.tagName === 'DIALOG') { t.close(); return; }                // backdrop
   if (t.closest('[data-close]')) { t.closest('dialog').close(); return; }
   const m = t.closest('[data-match]'); if (m) { $('#dAdd').close(); openSkill(m.dataset.match); return; }
