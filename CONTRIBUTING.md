@@ -12,6 +12,22 @@ Thank you for helping! girls\* learn from girls\* is community-driven: no one pe
 - **[Node.js](https://nodejs.org)**, version 22 or newer (the "LTS" download is fine). Nothing else: the project has no dependencies, so there is no `npm install`.
 - **[Git](https://git-scm.com)**, and a free **GitHub** account.
 
+## Get the code
+
+You don't have write access to this repository, so you work on your own copy on GitHub (a **fork**), and later ask for your changes to be merged (a **pull request**). Do this once:
+
+1. On the [repository page](https://github.com/just-meng/skill-exchange), click **Fork**. GitHub makes a copy under your account.
+2. Download your fork, and connect it to the original so you can pick up later changes:
+   ```sh
+   git clone https://github.com/YOUR-NAME/skill-exchange.git
+   cd skill-exchange
+   git remote add upstream https://github.com/just-meng/skill-exchange.git
+   ```
+
+(Only want to look around, not change anything? `git clone https://github.com/just-meng/skill-exchange.git` is enough; you can still fork later.)
+
+All commands below run in this `skill-exchange` folder.
+
 ## How the project is built
 
 | File | What it is |
@@ -25,7 +41,7 @@ Thank you for helping! girls\* learn from girls\* is community-driven: no one pe
 
 ## See the page on your computer
 
-You don't need a Google account for this. In the project folder, run:
+You don't need a Google account for this. Run:
 
 ```sh
 node test/preview.js --demo
@@ -33,7 +49,7 @@ node test/preview.js --demo
 
 This writes `preview.html`: the real page and the real `Code.gs`, running in your browser against example data instead of a Google Sheet. Open it by double-clicking it, or drag it into a browser window. Nothing is saved; reloading starts over.
 
-- To act as someone, click **Sign in** and use `bea@example.org` (she organises a session), `admin@x.org` (the admin, who can post tasks), `new@example.org` (invited, not registered yet), or any other address (to try being approved).
+- To act as someone, click **Sign in or register** and use `bea@example.org` (she organises a session), `admin@x.org` (the admin, who can post tasks), `new@example.org` (invited, not registered yet), or any other address (to try being approved).
 - There is no real email in the preview: sign-in links and approval requests appear in a box at the bottom left. Click **Open the link** in it.
 - Without `--demo` the board starts empty.
 
@@ -49,21 +65,7 @@ All of them should pass (`ℹ fail 0` at the end). They cover the server's rules
 
 If you change `CODE_OF_CONDUCT.md`, also run `node tools/build.js`, which copies it into `Index.html`; the tests remind you if you forget.
 
-## The GitHub workflow
-
-You don't have write access to this repository, so you work on your own copy (a **fork**) and then ask for your change to be merged (a **pull request**).
-
-**Once:**
-
-1. On the [repository page](https://github.com/just-meng/skill-exchange), click **Fork**. GitHub makes a copy under your account.
-2. Download your fork, and connect it to the original so you can pick up later changes:
-   ```sh
-   git clone https://github.com/YOUR-NAME/skill-exchange.git
-   cd skill-exchange
-   git remote add upstream https://github.com/just-meng/skill-exchange.git
-   ```
-
-**For each change:**
+## Make a change and propose it
 
 1. Start from the latest version, on a new branch named after your change:
    ```sh
@@ -71,7 +73,7 @@ You don't have write access to this repository, so you work on your own copy (a 
    git pull upstream main
    git switch -c fix-typo-in-welcome
    ```
-2. Make your change. Check it in the preview and run the tests.
+2. Make your change. Check it in the preview and run the tests (see above).
 3. Save it as a commit:
    ```sh
    git add Index.html          # the files you changed
@@ -85,7 +87,7 @@ You don't have write access to this repository, so you work on your own copy (a 
 
 Someone will look at it, may ask questions or suggest changes (push more commits to the same branch to update the pull request), and merges it. The admin then deploys the new version.
 
-With the [GitHub CLI](https://cli.github.com), the fork and the pull request are one command each: `gh repo fork just-meng/skill-exchange --clone`, then `gh pr create`.
+With the [GitHub CLI](https://cli.github.com), forking and cloning is one command, `gh repo fork just-meng/skill-exchange --clone`, and so is the pull request, `gh pr create`.
 
 ## What makes a good change
 
