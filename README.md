@@ -10,13 +10,13 @@ A safe space where female, trans, inter and non-binary scientists learn and grow
 
 ## Registration
 
-People register with their email address. Addresses on the `allowed` tab (e.g. the retreat participants) are approved at once; anyone else is approved by an existing member or by the admin.
+People register with their email address. Addresses on the `allowed` tab (e.g. the retreat participants) are approved at once; anyone else is approved by an existing member or by the admin. When registering, people choose which news they want in the daily email (all skills or only their own); they can change it later.
 
 ## Emails
 
 All emails go out from the admin's Google account.
 
-**Daily, at 8:00** (one email per member, only on days with news for them):
+**Daily, at 8:00** (one email per member, only on days with news for them, as chosen at registration):
 - skills that are ready for a live session
 - sessions that were published or changed
 - new tasks from the admin
