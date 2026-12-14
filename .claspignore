@@ -1,0 +1,4 @@
+# clasp pushes only the server and its settings to Apps Script
+**/**
+!Code.gs
+!appsscript.json

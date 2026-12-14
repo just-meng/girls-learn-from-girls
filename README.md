@@ -46,7 +46,21 @@ A free Google account can email about 100 recipients a day; the daily email alwa
 6. Put the `/exec` URL into `index.html` (`const SERVER = '…'`), commit and push. `PAGE_URL` in `Code.gs` must be the page's address, for the links in emails.
 7. In the repository: **Settings → Pages → Deploy from a branch**, branch `main`, folder `/ (root)`, **Save**. After a minute the board is at the page's address; share that link.
 
-**Updating:** a change to `index.html` goes live a minute after pushing. A change to `Code.gs`: paste it, then **Manage deployments → ✎ → Version: New version**, with a description of what changed. The `/exec` URL stays the same (a *New deployment* would make a new one).
+**Updating:** a change to `index.html` goes live a minute after pushing. A change to `Code.gs` (or `appsscript.json`, which holds the time zone and web app settings) is deployed automatically once that is set up (below); by hand: paste it, then **Manage deployments → ✎ → Version: New version**, with a description of what changed. The `/exec` URL stays the same (a *New deployment* would make a new one).
+
+### Automatic deploys of the server
+
+The workflow `.github/workflows/deploy-server.yml` runs on every push to `main` that changes `Code.gs` or `appsscript.json`: it runs the tests and, if they pass, uploads both files with [clasp](https://github.com/google/clasp) and deploys them as a new version of the existing web app. See it under the repository's **Actions** tab. One-time setup:
+
+1. As the admin account, switch on **Google Apps Script API** at https://script.google.com/home/usersettings.
+2. On your computer: `npm install -g @google/clasp@2.4.2`, then `clasp login`, and sign in as the admin account in the browser window that opens. This writes `~/.clasprc.json`.
+3. In the repository: **Settings → Secrets and variables → Actions**.
+   - *Secrets* → **New repository secret** `CLASPRC_JSON`: the whole contents of `~/.clasprc.json`.
+   - *Variables* → **New repository variable** `SCRIPT_ID`: in Apps Script, **Project Settings → Script ID**.
+   - *Variables* → `DEPLOYMENT_ID`: in Apps Script, **Deploy → Manage deployments**, the deployment's ID (starts with `AKfycb`).
+4. Try it: **Actions → Deploy the server → Run workflow**.
+
+The secret is a login for the admin account. GitHub never gives it to pull requests from forks, so only people with write access to this repository can use it. To revoke it, remove clasp under the admin account's Google security settings (third-party access).
 
 ## Looking after the data
 

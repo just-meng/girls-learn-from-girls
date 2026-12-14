@@ -1,0 +1,41 @@
+# Deploys Code.gs to Google Apps Script whenever it changes on main, as a new version of the existing
+# web app deployment (the /exec address stays the same). One-time setup: README, "Automatic deploys".
+name: Deploy the server
+
+on:
+  push:
+    branches: [main]
+    paths: [Code.gs, appsscript.json, .github/workflows/deploy-server.yml]
+  workflow_dispatch:   # also by hand: Actions → Deploy the server → Run workflow
+
+concurrency: deploy-server
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run the tests (nothing is deployed if one fails)
+        run: node --test test/*.test.js
+
+      - name: Install clasp, Google's command-line tool for Apps Script
+        run: npm install -g @google/clasp@2.4.2
+
+      - name: Sign in as the admin account
+        run: printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+
+      - name: Push Code.gs and deploy it as a new version
+        run: |
+          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
+          clasp push --force
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "$(git log -1 --format='%h %s' | cut -c1-90)"
+        env:
+          SCRIPT_ID: ${{ vars.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ vars.DEPLOYMENT_ID }}

@@ -1,3 +1,5 @@
 preview.html
 node_modules/
 prototype.html
+.clasp.json
+.clasprc.json
