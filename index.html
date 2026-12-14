@@ -118,8 +118,11 @@ dialog p{margin:0}
 .plan h3{margin:0;font:700 16px/1.3 var(--font)}
 .cheer{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:20;pointer-events:none;
   max-width:min(360px,calc(100vw - 48px));padding:18px 24px;border-radius:22px;text-align:center;
-  font:800 20px/1.3 var(--font);background:var(--ink);color:var(--bg);box-shadow:0 16px 48px rgba(0,0,0,.35);
+  font:800 20px/1.3 var(--font);background:var(--task);color:var(--on-task);box-shadow:0 16px 48px rgba(0,0,0,.35);
   animation:cheer 5.2s ease-out forwards}
+.cheer.banner{position:static;transform:none;margin:16px 16px 0;max-width:none;font-size:18px;overflow:hidden;animation:cheerBanner 5.2s ease-out forwards}
+@keyframes cheerBanner{0%{opacity:0;transform:scale(.9)}6%{opacity:1;transform:scale(1.03)}10%{transform:none}86%{opacity:1;max-height:200px}
+  100%{opacity:0;max-height:0;margin-top:0;padding-block:0}}
 @keyframes cheer{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}6%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}
   10%{transform:translate(-50%,-50%) scale(1)}88%{opacity:1}100%{opacity:0}}
 .confetti{position:fixed;inset:0;width:100vw;height:100vh;z-index:19;pointer-events:none}
@@ -597,7 +600,13 @@ function celebrate(text) {
   const host = $('#dSkill').open ? $('#dSkill') : document.body;
   const msg = document.createElement('p');
   msg.className = 'cheer'; msg.setAttribute('role', 'status'); msg.textContent = text;
-  host.appendChild(msg); setTimeout(() => msg.remove(), 5400);
+  // in the open dialog: a banner at its top, pushing the content down instead of covering it
+  if ($('#dSkill').open) {
+    msg.classList.add('banner'); $('#dSkill').insertBefore(msg, $('#skillBody'));
+    requestAnimationFrame(() => msg.scrollIntoView({ block: 'nearest' }));   // after the redraw, which may scroll to the tapped button
+  }
+  else host.appendChild(msg);
+  setTimeout(() => msg.remove(), 5400);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const cv = document.createElement('canvas'), W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1;
   cv.className = 'confetti'; cv.width = W * dpr; cv.height = H * dpr; host.appendChild(cv);
@@ -696,11 +705,12 @@ function publishSession() {
 function toggleRole(id, role) {
   ensureMe(() => {
     const claiming = role === 'organize' && !S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me));
+    if (claiming) celebrate(CHEERS[Math.floor(Math.random() * CHEERS.length)]);   // at once, not after the server's 2–3 s
     write('toggle', [id, role], () => {
       const i = S.links.findIndex(l => l.skillId === id && l.role === role && key(l.name) === key(me));
       if (i >= 0) S.links.splice(i, 1); else signUp(id, role);
-    }).then(ok => {   // only once the server has made them organiser: it refuses if the contacts email cannot go out
-      if (ok && claiming) celebrate(CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+    }).then(ok => {   // the server refused (e.g. the contacts email could not go out): take the cheer back; the error shows
+      if (!ok && claiming) document.querySelectorAll('.cheer, .confetti').forEach(e => e.remove());
     });
     pop(id);
   });
