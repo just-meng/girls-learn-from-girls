@@ -69,6 +69,9 @@ h1 .l{color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fil
 .b.task{background:var(--task);color:var(--on-task);border:0;border-radius:0;box-shadow:none;padding:0 calc(var(--r) * .62);   /* a star, so it cannot pass for a skill */
   clip-path:polygon(50% 0%,61.2% 34.5%,97.6% 34.5%,68.2% 55.9%,79.4% 90.5%,50% 69.1%,20.6% 90.5%,31.8% 55.9%,2.4% 34.5%,38.8% 34.5%)}
 .b.task .t{margin-top:12%}
+.b.task{z-index:3}   /* in front: when it hops it is never covered by a bubble */
+.b.task.ripe{animation-name:hopStar}   /* the bubbles' hop is 22% of their size: far too high for a star this big */
+@keyframes hopStar{0%,55%,100%{transform:none}65%{transform:translateY(-4%) scale(1.02,.98)}75%{transform:translateY(0) scale(1.03,.96)}82%{transform:translateY(-1.5%)}90%{transform:none}}
 .role.task button[aria-pressed=true]{background:var(--task);color:var(--on-task)}
 .b.ripe{animation:hop 2.4s ease-in-out var(--hop-delay,0s) infinite}
 @keyframes hop{0%,55%,100%{transform:none}65%{transform:translateY(-22%) scale(1.03,.97)}75%{transform:translateY(0) scale(1.06,.92)}82%{transform:translateY(-8%)}90%{transform:none}}
@@ -402,7 +405,7 @@ function renderField() {
   const stars = tasks.map((t, i) => ({ x: -W / 2 + R + (i % perRow) * (2 * R + 16), y: Math.floor(i / perRow) * 2 * R * 0.905, r: R }));
   const rs = radii(sk, W);
   const ps = pack(sk.map((s, i) => ({ id: s.id, r: rs[i] })), W,
-    stars.map(f => ({ ...f, r: f.r * 0.88 })),   // a star is not a full circle: small bubbles may tuck in between its points
+    stars.map(f => ({ ...f, r: f.r * 0.97 })),   // just inside the points: bubbles keep clear of the star's outline
     tasks.length ? -R : -Infinity);
   const all = [...stars, ...ps];
   const top = Math.min(0, ...all.map(p => p.y - p.r)), bottom = Math.max(0, ...all.map(p => p.y + p.r));
