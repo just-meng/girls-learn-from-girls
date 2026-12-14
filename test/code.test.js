@@ -283,6 +283,7 @@ for (const c of CASES) {
     const sid = a => typeof a === 'string' && /^0{7}\d$/.test(a) && gas.book.skills ? String(gas.book.skills.rows[Number(a)][0])
       : typeof a === 'string' && /^T\d$/.test(a) && gas.book.tasks ? String(gas.book.tasks.rows[Number(a.slice(1))][0]) : a;   // 'T1': the first task
     const call = (fn, ...raw) => {
+      ctx.fresh_();   // each call is its own request, as on Apps Script (no tab copies carried over)
       const args = raw.map(sid);
       if (fn === 'join') {                                     // ['join', name, email, ...email choices]
         const [name, email, ...prefs] = args, key = signIn(ctx, gas, email);
@@ -309,7 +310,8 @@ for (const c of CASES) {
     }
     if (c.error) assert.throws(() => call(...last), c.error);
     else {
-      // read the board as a member does (visitors see no names)
+      // read the board as a member does (visitors see no names), as a new request
+      ctx.fresh_();
       const viewer = Object.values(keys).find(k => JSON.parse(ctx.getState(k)).access === 'in') || '';
       const got = summary(ctx, gas, viewer);
       for (const k of ['categories', 'mails', 'lastMail', 'sessions', 'history', 'tasks']) if (!c.expect[k]) delete got[k];

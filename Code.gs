@@ -94,6 +94,7 @@ const API = { getState, requestLink, redeem, signOut, prefs, join, setPrefs, add
  * several Google accounts (Google's own page channel fails for them).
  */
 function doPost(e) {
+  fresh_();
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'Bad request.' }); }
   const fn = Object.prototype.hasOwnProperty.call(API, req.fn) ? API[req.fn] : null;
@@ -654,7 +655,7 @@ function queue_(kind, ref, name, detail) {
  * Calling it early only sends the news early: nothing is ever sent twice.
  */
 function sendDigest() {
-  withLock_(() => {
+  withLock_(() => {   // (withLock_ starts with fresh reads)
     const items = rows_('outbox');
     if (!items.length) return;
     const of = kind => items.filter(i => i.kind === kind);
@@ -731,6 +732,7 @@ const names_ = s => String(s || '').split('\n').map(n => n.trim()).filter(Boolea
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
+  fresh_();   // read again under the lock: another request may have written since
   try {
     const r = fn();
     SpreadsheetApp.flush();
@@ -747,7 +749,15 @@ function locked_(key, fn) {
   return getState(key);
 }
 
+// Reading a tab is the slow part of every request, so each tab is read once per request and kept
+// (memo_), and a write to a tab drops its copy. Apps Script starts every request afresh, so nothing is
+// kept between requests; fresh_() starts over where one process serves many calls (tests, preview), and
+// when a request takes the lock, so a write never builds on what another request changed meanwhile.
+let memo_ = {}, sheets_ = {};
+function fresh_() { memo_ = {}; sheets_ = {}; }
+
 function sheet_(name) {
+  if (sheets_[name]) return sheets_[name];
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(name);
   if (!sh) {
@@ -756,11 +766,18 @@ function sheet_(name) {
     sh.setFrozenRows(1);
     if (name === 'categories') DEFAULT_CATEGORIES.forEach((c, i) => sh.appendRow(['c' + (i + 1), c, '', new Date()]));
   }
-  return sh;
+  const drop = () => { delete memo_[name]; };
+  return (sheets_[name] = {
+    appendRow: r => { drop(); sh.appendRow(r); },
+    deleteRow: n => { drop(); sh.deleteRow(n); },
+    getRange: (...a) => { drop(); return sh.getRange(...a); },
+    getDataRange: () => sh.getDataRange(),
+  });
 }
 
 /** Sheet rows as objects keyed by header; _row = 1-based sheet row number. */
 function rows_(name) {
+  if (memo_[name]) return memo_[name];
   const sh = sheet_(name);
   const values = sh.getDataRange().getValues();
   const head = values.shift();
@@ -769,9 +786,9 @@ function rows_(name) {
     sh.getRange(1, 1, 1, SHEETS[name].length).setValues([SHEETS[name]]);
     head.splice(0, head.length, ...SHEETS[name]);
   }
-  return values
+  return (memo_[name] = values
     .map((r, i) => Object.assign(Object.fromEntries(head.map((h, j) => [h, r[j]])), { _row: i + 2 }))
-    .filter(o => head.some(h => o[h] !== ''));
+    .filter(o => head.some(h => o[h] !== '')));
 }
 
 const clean_ = s => String(s || '').trim().replace(/\s+/g, ' ');

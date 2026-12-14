@@ -85,7 +85,7 @@ window.google = { script: { get run() {
   const p = new Proxy({}, { get(_, k) {
     if (k === 'withSuccessHandler') return f => (ok = f, p);
     if (k === 'withFailureHandler') return f => (fail = f, p);
-    return (...a) => setTimeout(() => { let r; try { r = JSON.parse(JSON.stringify(window[k](...a))); } catch (e) { return fail(e); } ok(r); }, 250);
+    return (...a) => setTimeout(() => { let r; try { fresh_(); r = JSON.parse(JSON.stringify(window[k](...a))); } catch (e) { return fail(e); } ok(r); }, 250);
   } });
   return p;
 },
