@@ -556,10 +556,13 @@ function signUp_(who, skillId, role) {
   if (mine.some(l => l.role === role)) return;
   const other = { teach: 'learn', learn: 'teach' }[role];
   const drop = mine.find(l => l.role === other);
-  if (role === 'organize') sendContacts_(who, skillId);   // first, so a failed email leaves no half-made organiser
+  // Organisers get the contacts once the skill is ready (here, or in notifyRipe_ when it becomes ready);
+  // until then sign-ups are no news for them, as the contacts will include them.
+  const ready = ripe_(skillId);
+  if (role === 'organize' && ready) sendContacts_(who, skillId);   // first, so a failed email leaves no half-made organiser
   if (drop) sheet_('links').deleteRow(drop._row);
   sheet_('links').appendRow([String(skillId), safe_(who), role, new Date()]);
-  if (role !== 'organize') tellOrganisers_(who, skillId, role);
+  if (role !== 'organize' && ready) tellOrganisers_(who, skillId, role);
 }
 
 // ---------- organisers' contacts ----------
@@ -605,6 +608,10 @@ function notifyRipe_(skillId) {
   if (!ripe_(skillId) || rows_('notified').some(n => String(n.skillId) === String(skillId))) return;
   sheet_('notified').appendRow([String(skillId), new Date()]);
   queue_('ready', skillId);
+  // organisers who signed up before it was ready get the contacts now
+  rows_('links').filter(l => String(l.skillId) === String(skillId) && l.role === 'organize').forEach(l => {
+    try { sendContacts_(String(l.name), skillId); } catch (e) { console.error('No contacts email to ' + l.name + ': ' + e.message); }
+  });
 }
 
 /** One email to these addresses (they see each other). Throws if it cannot go out. */

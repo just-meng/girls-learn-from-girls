@@ -149,8 +149,12 @@ const CASES = [
   { name: '... and goes out the next morning instead',
     steps: [...ripeR, ['quota', 24], ['digest'], ['quota', 100], ['digest']],
     expect: { people: people.map(p => p[1]), skills: [R], links: rLinks, mails: toAll(RL) } },
-  { name: 'anyone can organise a skill, ready or not', steps: [...ripeR.slice(0, -1), ['toggle', 'Eli', '00000001', 'organize']],
-    expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks.slice(0, -1), 'R:Eli:organize'], mails: ['Contacts for "R" -> eli@x.org'] } },
+  { name: 'anyone can organise a skill, ready or not; before it is ready, no contacts yet', steps: [...ripeR.slice(0, -1), ['toggle', 'Eli', '00000001', 'organize']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks.slice(0, -1), 'R:Eli:organize'], mails: [] } },
+  { name: 'when the skill becomes ready, its organisers get the contacts; earlier sign-ups are not news for them',
+    steps: [...ripeR.slice(0, -2), ['toggle', 'Eli', '00000001', 'organize'], ['toggle', 'Chiara', '00000001', 'learn'], ['toggle', 'Dana', '00000001', 'learn'], ['digest']],
+    expect: { people: people.map(p => p[1]), skills: [R], links: ['R:Anna:teach', 'R:Bea:learn', 'R:Eli:organize', 'R:Chiara:learn', 'R:Dana:learn'],
+      mails: ['Contacts for "R" -> eli@x.org', ...toAll(RL)] } },
   // email choices: the ready email and the invitation reach only those who want them
   { name: 'the morning email follows each person\'s choices: off, on, or only for their own skills',
     steps: [...people, ['join', 'Fatma', 'fatma@x.org', true, true, true],        // Fatma: only her own skills (she is in none)
@@ -184,9 +188,9 @@ const CASES = [
   { name: 'if the contacts cannot be emailed, nobody becomes organiser',
     steps: [...ripeR, ['quota', 0], ['try', 'toggle', 'Eli', '00000001', 'organize']],
     expect: { people: people.map(p => p[1]), skills: [R], links: rLinks } },
-  { name: 'adding a skill to organise it works too, and sends the contacts',
+  { name: 'adding a skill to organise it works too',
     steps: [anna, bea, ['addSkill', 'Anna', 'R', '', 'teach', 'c2'], ['addSkill', 'Bea', 'r', '', 'organize', 'c2']],
-    expect: { people: ['Anna', 'Bea'], skills: [R], links: ['R:Anna:teach', 'R:Bea:organize'], mails: ['Contacts for "R" -> bea@x.org'] } },
+    expect: { people: ['Anna', 'Bea'], skills: [R], links: ['R:Anna:teach', 'R:Bea:organize'], mails: [] } },
 
   // sessions: organisers tick the checklist, then publish; a past session is inactive until reactivated
   ...(() => {

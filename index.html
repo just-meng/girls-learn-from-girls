@@ -591,7 +591,7 @@ function renderSkill() {
     ${s.past ? pastView(s) : s.organiser && planning(s) ? organiserView(s) : `
     <div class="roles">${role('learn', '🙋', 'I want to learn', s.learn)}${role('teach', '🎓', 'I can teach', s.teach)}</div>
     <div class="roles">${role('organize', '📋', 'I will organise the session', s.organize)}</div>
-    ${s.organiser ? `<p class="small">Your planning panel opens once the skill is ready for a session (${S.ripe.teach} teacher, ${S.ripe.learn} learners).</p>` : ''}
+    ${s.organiser ? `<p class="small">Once the skill is ready for a session (${S.ripe.teach} teacher, ${S.ripe.learn} learners), you get everyone's email addresses and your planning panel opens.</p>` : ''}
     ${s.upcoming ? upcomingLine(s) : ''}`}
     ${canRemove && (!s.past || S.admin) ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}`;
   if (focused) { const b = $('#skillBody [data-role="' + focused + '"]'); b && b.focus({ preventScroll: true }); }   // keep the reader's place
