@@ -53,7 +53,7 @@ node test/preview.js --demo     # preview.html: the real page and Code.gs with e
 node tools/build.js             # after editing CODE_OF_CONDUCT.md: copies it into Index.html
 ```
 
-In the preview, use `bea@example.org` (an organiser), `admin@x.org` (the admin) or any other address; the emails appear in a box at the bottom left. Issues and pull requests are welcome.
+In the preview, use `bea@example.org` (an organiser), `admin@x.org` (the admin) or any other address; the emails appear in a box at the bottom left. Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contact
 
