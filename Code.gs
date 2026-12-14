@@ -4,6 +4,8 @@
  * Data lives in the Google Sheet this script is attached to, in these tabs
  * (created automatically on first use):
  *   allowed : email | note | added   (the invite list, kept by hand: only these addresses can sign in)
+ *   requests : token | email | approver | intro | created | status   (approval requests from verified newcomers;
+ *             approver = a member's email or 'host'; status open, approved, or nobody when no such member)
  *   logins  : token | email | created   (one-time sign-in links, emailed; each works once, for LINK_MINUTES)
  *   keys    : key | email | created   (one per signed-in browser. Every call sends its key and the server
  *             finds the person from it, never from a name the page sends. Delete a row to sign that
@@ -38,6 +40,7 @@ const SHEETS = {
   sessions: ['skillId', 'checks', 'when', 'zoom', 'published', 'host'],
   history: ['skillId', 'when', 'taught', 'organised', 'learned'],
   allowed: ['email', 'note', 'added'],
+  requests: ['token', 'email', 'approver', 'intro', 'created', 'status'],
   logins: ['token', 'email', 'created'],
   keys: ['key', 'email', 'created'],
 };
@@ -58,6 +61,12 @@ const MAX_CATEGORIES = 8;
 const PREF_DEFAULTS = { ready: true, published: true, mine: false };
 // How long an emailed sign-in link works.
 const LINK_MINUTES = 30;
+// Anyone can verify an address, so links to addresses not on the list are capped (per ~6 hours): the
+// app cannot be used to flood someone's inbox or the daily email allowance.
+const NEW_LINKS = 10;
+// Approval requests a newcomer may send to members, and how long an Approve link works.
+const MAX_ASKS = 3;
+const APPROVE_DAYS = 14;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -76,8 +85,9 @@ const rules_ = () => ({ ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIE
  * (their name), 'join' (signed in, no name yet) or 'out'. Never emails.
  */
 function getState(key) {
-  const email = keyEmail_(key), p = email ? byEmail_(email) : null;
-  return '{"access":"' + (p ? 'in' : email ? 'join' : 'out') + '","me":' + JSON.stringify(p ? String(p.name) : '')
+  const email = keyEmail_(key), ok = !!email && allowed_(email), p = ok ? byEmail_(email) : null;
+  const access = p ? 'in' : ok ? 'join' : email ? 'pending' : 'out';
+  return '{"access":"' + access + '","me":' + JSON.stringify(p ? String(p.name) : '')
     + ',' + board_().slice(1);
 }
 
@@ -117,7 +127,12 @@ function requestLink(email) {
   email = clean_(email).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That email looks incomplete.');
   const cache = CacheService.getScriptCache();
-  if (!allowed_(email) || cache.get('link:' + email)) return true;
+  if (cache.get('link:' + email)) return true;
+  if (!allowed_(email)) {
+    const n = Number(cache.get('newlinks') || 0);
+    if (n >= NEW_LINKS) return true;
+    cache.put('newlinks', String(n + 1), 21600);
+  }
   const token = secret_();
   withLock_(() => {
     // one live link per address; expired ones are tidied away
@@ -138,11 +153,65 @@ function redeem(token) {
   return withLock_(() => {
     const row = rows_('logins').find(r => String(r.token) === String(token));
     if (row) sheet_('logins').deleteRow(row._row);   // works once
-    if (!row || expired_(row) || !allowed_(row.email)) throw new Error('This sign-in link has expired or was already used. Ask for a new one.');
+    if (!row || expired_(row)) throw new Error('This sign-in link has expired or was already used. Ask for a new one.');
     const key = secret_();
     sheet_('keys').appendRow(["'" + key, String(row.email), new Date()]);
     return { key };
   });
+}
+
+// ---------- approval: a verified newcomer is let in by a member, or by the host ----------
+
+/**
+ * Ask a member to approve me, by their email; or, with no member, introduce myself to the host. The
+ * answer is the same whether or not the member exists, so nobody can test who is registered. Each
+ * newcomer has MAX_ASKS requests to members (counting ones to non-members) and MAX_ASKS to the host.
+ */
+function askApproval(key, member, intro) {
+  const email = keyEmail_(key);
+  if (!email) throw new Error('Please sign in again.');
+  if (allowed_(email)) throw new Error('You are already in.');
+  member = clean_(member).toLowerCase();
+  intro = clean_(intro).slice(0, 300);
+  if (!member && intro.length < 2) throw new Error('Introduce yourself in a line, please.');
+  const host = Session.getEffectiveUser().getEmail();
+  const to = member ? (allowed_(member) && byEmail_(member) ? member : '') : host;
+  const token = secret_();
+  withLock_(() => {
+    const mine = rows_('requests').filter(r => key_(r.email) === email && (String(r.approver) === 'host') === !member);
+    if (mine.length >= MAX_ASKS) {
+      throw new Error(member ? 'You have asked three times. If you know no one, introduce yourself to the host instead.'
+        : 'You have written to the host three times. Please wait for an answer.');
+    }
+    sheet_('requests').appendRow(["'" + token, email, member || 'host', safe_(intro), new Date(), to ? 'open' : 'nobody']);
+  });
+  if (!to) return true;
+  try {
+    mailTo_([to], email + ' asks to join girls* learn from girls*',
+      email + ' has confirmed this address and asks to join.\n' + (intro ? '\nThey write: "' + intro + '"\n' : '')
+        + '\nApprove only people you know and trust; every approval is recorded. To approve, open:\n'
+        + ScriptApp.getService().getUrl() + '?approve=' + token + '\n\nOtherwise, just ignore this email.\n');
+  } catch (e) {
+    console.error('Approval request from ' + email + ' not sent: ' + e.message);   // the answer must not differ
+  }
+  return true;
+}
+
+/** Opened from an Approve link: let the newcomer in, record who approved, and tell them. */
+function approve(token) {
+  const req = withLock_(() => {
+    const r = rows_('requests').find(x => String(x.token) === String(token) && x.status === 'open');
+    if (!r || Date.now() - new Date(r.created).getTime() > APPROVE_DAYS * 864e5) {
+      throw new Error('This approval link was already used or has expired.');
+    }
+    sheet_('requests').getRange(r._row, SHEETS.requests.indexOf('status') + 1, 1, 1).setValues([['approved']]);
+    if (!allowed_(r.email)) sheet_('allowed').appendRow([String(r.email), 'approved by ' + r.approver, new Date()]);
+    return r;
+  });
+  mailTo_([String(req.email)], "You're in: girls* learn from girls*",
+    'You have been approved. You can now add skills, sign up to learn, teach or organise, and see who is taking part:\n'
+      + ScriptApp.getService().getUrl() + '\n\nIn the browser you confirmed your address with, you are signed in already.\n');
+  return { email: String(req.email) };
 }
 
 /** Sign this browser out: its key stops working. */
@@ -172,6 +241,7 @@ function join(key, name, ready, published, mine) {
     name = clean_(name);
     const email = keyEmail_(key);
     if (!email) throw new Error('Please sign in again.');
+    if (!allowed_(email)) throw new Error('You can take part once a member approves you.');
     if (name.length < 2 || name.length > 40) throw new Error('Name: 2–40 characters, please.');
     if (byEmail_(email)) throw new Error('You have already joined.');
     if (findPerson_(name)) throw new Error('"' + name + '" is taken — add an initial or surname.');
@@ -553,13 +623,14 @@ const secret_ = () => (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, 
 function keyEmail_(key) {
   if (!key) return '';
   const k = rows_('keys').find(r => String(r.key) === String(key));
-  return k && allowed_(k.email) ? String(k.email) : '';
+  return k ? String(k.email) : '';
 }
 
 /** The name of the person this key belongs to. Every write starts here: the page never says who it is. */
 function me_(key) {
   const email = keyEmail_(key);
   if (!email) throw new Error('Please sign in again.');
+  if (!allowed_(email)) throw new Error('You can take part once a member approves you.');
   const p = byEmail_(email);
   if (!p) throw new Error('Please tell us who you are first.');
   return String(p.name);

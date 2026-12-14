@@ -198,17 +198,28 @@ textarea{min-height:80px;resize:vertical}
   <button type="button" class="x" data-close aria-label="Close">×</button>
   <form id="fSignIn" class="dlg" style="padding:0">
     <h2>Sign in</h2>
-    <p class="small">For women, trans, inter and non-binary people. Welcome! Anyone can look; to take part, sign in with the address you were invited with. We'll email you a link, no password needed.</p>
+    <p class="small">For women, trans, inter and non-binary people. Welcome! Anyone can look. To take part, sign in with your email: we send you a link, no password needed. New here? A member approves you after.</p>
     <input id="whoEmail" name="email" type="email" required placeholder="Your email" aria-label="Your email" autocomplete="email">
     <p class="err" id="signErr" hidden></p>
     <button class="btn">Continue</button>
   </form>
   <div id="fSent" class="dlg" style="padding:0" hidden>
     <h2>Check your email</h2>
-    <p>If <b id="sentTo"></b> is on the invite list, a sign-in link is on its way. It works once, within 30 minutes, in the browser you open it in.</p>
-    <p class="small">Nothing after a few minutes? Check your spam folder and the address, or ask the organiser.</p>
+    <p>A sign-in link is on its way to <b id="sentTo"></b>. It works once, within 30 minutes, in the browser you open it in.</p>
+    <p class="small">Nothing after a few minutes? Check your spam folder and the address.</p>
     <button type="button" class="lnk" id="tryAgain">Use another address</button>
   </div>
+  <form id="fPending" class="dlg" style="padding:0" hidden>
+    <h2>Your address is confirmed</h2>
+    <p class="small">To take part, someone already on the board approves you. Whose email do you know?</p>
+    <input id="askMember" type="email" placeholder="A member's email" aria-label="A member's email">
+    <div class="prefs"><label><input type="checkbox" id="noOne">I don't know anyone yet</label></div>
+    <textarea id="askIntro" rows="2" maxlength="300" placeholder="One line about yourself, for the host" aria-label="One line about yourself" hidden></textarea>
+    <p class="small" id="askDone" hidden></p>
+    <p class="err" id="askErr" hidden></p>
+    <button class="btn">Ask for approval</button>
+    <button type="button" class="lnk" data-signout>Not you? Sign out</button>
+  </form>
   <form id="fJoin" class="dlg" style="padding:0" hidden>
     <h2>Welcome! You're new here.</h2>
     <label class="field">Your name, as others see it (a nickname is fine)<input id="whoName" name="name" required maxlength="40" autocomplete="given-name"></label>
@@ -222,7 +233,7 @@ textarea{min-height:80px;resize:vertical}
     <fieldset class="prefs" data-prefs></fieldset>
     <p class="err" id="prefErr" hidden></p>
     <button class="btn">Save</button>
-    <button type="button" class="lnk" id="signOut">Not you? Sign out</button>
+    <button type="button" class="lnk" id="signOut" data-signout>Not you? Sign out</button>
   </form>
 </div></dialog>
 
@@ -413,7 +424,7 @@ function pop(id) {
 // ---------- render ----------
 function render() {
   // signing in is how organisers get their checklist; otherwise people are asked on their first action
-  $('#meBtn').textContent = me ? '👤 ' + me : '👤 Sign in';
+  $('#meBtn').textContent = me ? '👤 ' + me : ({ pending: '👤 Waiting for approval', join: '👤 Pick your name' })[S && S.access] || '👤 Sign in';
   $('#meBtn').title = me ? 'Your emails, or sign out' : 'Sign in';
   if (!S) return;
   renderLegend();
@@ -642,16 +653,17 @@ document.querySelectorAll('[data-prefs]').forEach(f => f.innerHTML = '<legend>Em
   + PREFS.map(([k, label]) => `<label><input type="checkbox" data-pref="${k}">${label}</label>`).join(''));
 const readPrefs = form => PREFS.map(([k]) => form.querySelector(`[data-pref="${k}"]`).checked);
 function whoStep(step) {
-  ['fSignIn', 'fSent', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).hidden = id !== step);
+  ['fSignIn', 'fSent', 'fPending', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).hidden = id !== step);
   $('#' + step).querySelectorAll('.err').forEach(e => e.hidden = true);
   if (step === 'fJoin') PREFS.forEach(([k]) => $(`#fJoin [data-pref="${k}"]`).checked = !!(S && S.prefDefaults[k]));
-  const f = { fSignIn: '#whoEmail', fSent: '#tryAgain', fJoin: '#whoName', fPrefs: '#fPrefs button' }[step]; $(f).focus();
+  const f = { fSignIn: '#whoEmail', fSent: '#tryAgain', fPending: '#askMember', fJoin: '#whoName', fPrefs: '#fPrefs button' }[step]; $(f).focus();
 }
 const fail = (id, err) => { $(id).textContent = msg(err); $(id).hidden = false; };
 function openWho() {
-  ['fSignIn', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).reset());
+  ['fSignIn', 'fPending', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).reset());
+  $('#askIntro').hidden = true; $('#askDone').hidden = true;
   if (!$('#dWho').open) $('#dWho').showModal();
-  if (!me) { whoStep(S && S.access === 'join' ? 'fJoin' : 'fSignIn'); return; }
+  if (!me) { whoStep({ join: 'fJoin', pending: 'fPending' }[S && S.access] || 'fSignIn'); return; }
   $('#prefName').textContent = me; whoStep('fPrefs');
   api('prefs', myKey).then(p => PREFS.forEach(([k]) => $(`#fPrefs [data-pref="${k}"]`).checked = p[k])).catch(err => fail('#prefErr', err));
 }
@@ -668,6 +680,13 @@ $('#tryAgain').addEventListener('click', () => whoStep('fSignIn'));
 let usedToken = '';
 function checkLogin() {
   google.script.url.getLocation(loc => {
+    const a = loc.parameter && loc.parameter.approve;
+    if (a && a !== usedToken) {   // a member opened an Approve link
+      usedToken = a;
+      try { google.script.history.replace(null, {}, ''); } catch (e) {}
+      api('approve', a).then(r => toast('✓ Approved: ' + r.email + ' has been told by email')).catch(err => toast(msg(err)));
+      return;
+    }
     const t = loc.parameter && loc.parameter.login;
     if (!t || t === usedToken) return;
     usedToken = t;
@@ -675,7 +694,7 @@ function checkLogin() {
     gen++;
     api('redeem', t).then(r => { setKey(r.key); return api('getState', myKey); }).then(j => {
       setState(j);
-      if (S.access === 'join') openWho();
+      if (S.access === 'join' || S.access === 'pending') openWho();
       else { identified(); toast('👋 Welcome, ' + me); }
     }).catch(err => { if (me) toast(msg(err)); else { openWho(); fail('#signErr', err); } });
   });
@@ -692,18 +711,31 @@ $('#fJoin').addEventListener('submit', e => {
     btn.disabled = false; setState(j); identified();
   }).catch(err => { btn.disabled = false; fail('#joinErr', err); });
 });
+$('#noOne').addEventListener('change', e => { $('#askIntro').hidden = !e.target.checked; $('#askMember').disabled = e.target.checked; });
+$('#fPending').addEventListener('submit', e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button.btn'), noOne = $('#noOne').checked, member = noOne ? '' : $('#askMember').value.trim();
+  if (!noOne && !member) { fail('#askErr', "Enter a member's email, or tick “I don't know anyone yet”."); return; }
+  btn.disabled = true; $('#askErr').hidden = true;
+  api('askApproval', myKey, member, noOne ? $('#askIntro').value : '').then(() => {
+    btn.disabled = false;
+    $('#askDone').textContent = noOne ? '✓ Sent to the host. You will get an email once you are approved.'
+      : `✓ If ${member} is registered, they'll get your request. You will get an email once you are approved.`;
+    $('#askDone').hidden = false; $('#askMember').value = '';
+  }).catch(err => { btn.disabled = false; fail('#askErr', err); });
+});
 $('#fPrefs').addEventListener('submit', e => {
   e.preventDefault();
   const btn = e.target.querySelector('button'); btn.disabled = true;
   api('setPrefs', myKey, ...readPrefs($('#fPrefs'))).then(() => { btn.disabled = false; $('#dWho').close(); toast('✓ Saved'); })
     .catch(err => { btn.disabled = false; fail('#prefErr', err); });
 });
-$('#signOut').addEventListener('click', () => {
+document.querySelectorAll('[data-signout]').forEach(b => b.addEventListener('click', () => {
   api('signOut', myKey).catch(() => {});
   setKey(''); gen++;
   setState(JSON.stringify({ ...S, access: 'out', me: '' }));
   whoStep('fSignIn');
-});
+}));
 $('#dWho').addEventListener('close', () => { pending = null; });
 
 // ---------- wiring ----------

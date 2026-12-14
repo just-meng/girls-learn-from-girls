@@ -60,14 +60,15 @@ mail.sent.length = 0; mail.quota = 100;
 { const send = MailApp.sendEmail;
   MailApp.sendEmail = m => {
     send(m);
-    const t = /\\?login=(\\w+)/.exec(m.body); if (!t) return;
+    const t = /\\?(login|approve)=(\\w+)/.exec(m.body); if (!t) return;
     document.querySelectorAll('.inbox').forEach(e => e.remove());
     const box = document.createElement('div'); box.className = 'inbox';
-    box.textContent = '📬 Preview inbox: sign-in email to ' + m.to;
+    box.textContent = '📬 Preview inbox: ' + (t[1] === 'login' ? 'sign-in email' : 'approval request') + ' to ' + m.to;
     const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Open the link';
-    b.onclick = () => { box.remove(); location.hash = 'login=' + t[1]; };
+    b.onclick = () => { box.remove(); location.hash = t[1] + '=' + t[2]; };
     box.appendChild(b);
-    (document.querySelector('dialog[open]') || document.body).appendChild(box);
+    // the topmost open dialog: the sign-in one sits above the skill dialog when both are open
+    (document.querySelector('#dWho[open]') || document.querySelector('dialog[open]') || document.body).appendChild(box);
   };
 }
 ` : '';
@@ -89,7 +90,7 @@ window.google = { script: { get run() {
 } };`;
 
 // One quiet line so viewers know the data is made up.
-const noteHtml = `<p class="proto">Example data · resets on reload${demo ? ' · sign in as bea@example.org (organiser), or new@example.org to join · the sign-in email shows up in a box at the bottom left' : ''}</p>`;
+const noteHtml = `<p class="proto">Example data · resets on reload${demo ? ' · sign in as bea@example.org (organiser), new@example.org (invited, new), or any other address to try being approved · emails show up in a box at the bottom left' : ''}</p>`;
 const noteCss = `<style>.proto{max-width:1100px;margin:10px auto 0;text-align:center;font-size:13px;color:var(--mut)}
 .inbox{position:fixed;left:16px;bottom:16px;z-index:30;max-width:300px;display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--hair);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.2)}</style>`;
 

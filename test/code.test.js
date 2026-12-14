@@ -282,10 +282,15 @@ for (const c of CASES) {
 const links = gas => gas.mail.sent.filter(m => /\?login=/.test(m.body));
 const tokenOf = m => /\?login=(\w+)/.exec(m.body)[1];
 const SIGN_IN = [
-  ['only invited addresses get a link, and the answer is the same either way', (ctx, gas) => {
+  ['any address can be verified; one link per address per minute', (ctx, gas) => {
     const n = links(gas).length;
     return [ctx.requestLink('stranger@x.org'), ctx.requestLink('anna@x.org'), links(gas).slice(n).map(m => m.to)];
-  }, [true, true, []]],   // anna got one a moment ago: one link per address per minute
+  }, [true, true, ['stranger@x.org']]],   // anna got one a moment ago
+  ['links to addresses not on the list are capped, so nobody can spam through the app', (ctx, gas) => {
+    const n = links(gas).length;
+    for (let i = 0; i < 15; i++) ctx.requestLink('s' + i + '@x.org');
+    return links(gas).length - n;
+  }, 10],
   ['a minute later, case and spaces do not matter', (ctx, gas) => {
     gas.CacheService.getScriptCache().remove('link:anna@x.org');
     const n = links(gas).length; ctx.requestLink('  ANNA@x.org '); return links(gas).slice(n).map(m => m.to);
@@ -301,25 +306,75 @@ const SIGN_IN = [
     try { ctx.redeem(tokenOf(links(gas).at(-1))); return 'worked'; } catch (e) { return e.message; }
   }, 'This sign-in link has expired or was already used. Ask for a new one.'],
   ['the key says who is asking: in, join (invited, no name yet) or out', (ctx, gas, anna) => {
-    const bea = signIn(ctx, gas, 'bea@x.org');
-    return [anna, bea, '', 'made-up'].map(k => { const x = JSON.parse(ctx.getState(k)); return x.access + ':' + x.me; });
-  }, ['in:Anna', 'join:', 'out:', 'out:']],
+    const bea = signIn(ctx, gas, 'bea@x.org'), zoe = verify(ctx, gas, 'zoe@x.org');
+    return [anna, bea, zoe, '', 'made-up'].map(k => { const x = JSON.parse(ctx.getState(k)); return x.access + ':' + x.me; });
+  }, ['in:Anna', 'join:', 'pending:', 'out:', 'out:']],   // zoe: verified, not approved yet
   ['signing out ends the key', (ctx, gas, anna) => {
     ctx.signOut(anna); return JSON.parse(ctx.getState(anna)).access;
   }, 'out'],
-  ['taking an address off the invite list ends its keys and actions', (ctx, gas, anna) => {
+  ['taking an address off the list stops its actions until approved again', (ctx, gas, anna) => {
     gas.book.allowed.rows.splice(1, 1);
     try { ctx.addSkill(anna, 'R', '', 'learn', 'c2'); return 'acted'; } catch (e) { return JSON.parse(ctx.getState(anna)).access + ' / ' + e.message; }
-  }, 'out / Please sign in again.'],
+  }, 'pending / You can take part once a member approves you.'],
   ['no key, no action', (ctx) => {
     try { ctx.toggle('', 'x', 'learn'); return 'acted'; } catch (e) { return e.message; }
   }, 'Please sign in again.'],
 ];
+/** Verify an address that is not on the list (a newcomer): returns the key of a waiting person. */
+function verify(ctx, gas, email) {
+  gas.CacheService.getScriptCache().remove('link:' + email);
+  ctx.requestLink(email);
+  return ctx.redeem(tokenOf(links(gas).filter(m => m.to === email).at(-1))).key;
+}
+
 for (const [name, run, want] of SIGN_IN) {
   test('sign-in: ' + name, () => {
     const { ctx, gas } = server();
     const anna = signIn(ctx, gas, 'anna@x.org'); ctx.join(anna, 'Anna');
     assert.deepStrictEqual(run(ctx, gas, anna), want);
+  });
+}
+
+// Approval: a verified newcomer asks a member (or, knowing no one, the host) to approve them.
+// Each row runs with Anna as a member and Zoe verified but waiting; it returns what the row checks.
+const asks = gas => gas.mail.sent.filter(m => /\?approve=/.test(m.body));
+const approveTokenOf = m => /\?approve=(\w+)/.exec(m.body)[1];
+const APPROVAL = [
+  ['asking a member emails them an Approve link; asking a non-member looks the same and sends nothing', (ctx, gas, zoe) =>
+    [ctx.askApproval(zoe, 'ANNA@x.org', ''), ctx.askApproval(zoe, 'nobody@x.org', ''), asks(gas).map(m => m.to)],
+  [true, true, ['anna@x.org']]],
+  ['approving lets them in, tells them, and records who approved', (ctx, gas, zoe) => {
+    ctx.askApproval(zoe, 'anna@x.org', ''); ctx.approve(approveTokenOf(asks(gas)[0]));
+    const told = gas.mail.sent.at(-1), row = gas.book.allowed.rows.find(r => r[0] === 'zoe@x.org');
+    return [JSON.parse(ctx.getState(zoe)).access, told.to, told.subject, row[1]];
+  }, ['join', 'zoe@x.org', "You're in: girls* learn from girls*", 'approved by anna@x.org']],
+  ['an Approve link works once', (ctx, gas, zoe) => {
+    ctx.askApproval(zoe, 'anna@x.org', ''); const t = approveTokenOf(asks(gas)[0]); ctx.approve(t);
+    try { ctx.approve(t); return 'twice'; } catch (e) { return e.message; }
+  }, 'This approval link was already used or has expired.'],
+  ['three requests each, counting ones to non-members', (ctx, gas, zoe) => {
+    ['a@x.org', 'b@x.org', 'c@x.org'].forEach(m => ctx.askApproval(zoe, m, ''));
+    try { ctx.askApproval(zoe, 'anna@x.org', ''); return 'fourth sent'; } catch (e) { return [e.message, asks(gas).length]; }
+  }, ["You have asked three times. If you know no one, introduce yourself to the host instead.", 0]],
+  ['knowing no one: the request goes to the host, with an introduction', (ctx, gas, zoe) => {
+    let without; try { ctx.askApproval(zoe, '', ' '); } catch (e) { without = e.message; }
+    ctx.askApproval(zoe, '', 'PhD student in Kiel, met Bea at the retreat');
+    const m = asks(gas).at(-1);
+    return [without, m.to, m.body.includes('PhD student in Kiel, met Bea at the retreat')];
+  }, ['Introduce yourself in a line, please.', 'organiser@x.org', true]],
+  ['only a verified person can ask', (ctx) => {
+    try { ctx.askApproval('', 'anna@x.org', ''); return 'asked'; } catch (e) { return e.message; }
+  }, 'Please sign in again.'],
+  ['a member cannot ask (they are in already)', (ctx, gas, zoe, anna) => {
+    try { ctx.askApproval(anna, 'anna@x.org', ''); return 'asked'; } catch (e) { return e.message; }
+  }, 'You are already in.'],
+];
+for (const [name, run, want] of APPROVAL) {
+  test('approval: ' + name, () => {
+    const { ctx, gas } = server();
+    const anna = signIn(ctx, gas, 'anna@x.org'); ctx.join(anna, 'Anna');
+    const zoe = verify(ctx, gas, 'zoe@x.org');
+    assert.deepStrictEqual(run(ctx, gas, zoe, anna), want);
   });
 }
 
