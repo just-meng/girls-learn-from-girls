@@ -91,7 +91,8 @@ h1 .l{color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fil
 dialog{border:0;padding:0;border-radius:22px;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 24px));box-shadow:0 20px 60px rgba(0,0,0,.3)}
 dialog::backdrop{background:rgba(20,18,30,.45)}
 .dlg{padding:22px;display:grid;gap:14px;position:relative}
-.x{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;background:none;font-size:24px;color:var(--mut)}
+.x{position:absolute;top:8px;right:8px;z-index:2;   /* above the dialog steps, which come later and would cover it */
+  width:40px;height:40px;border:0;background:none;font-size:24px;color:var(--mut)}
 dialog h2{margin:0;padding-right:36px;font:700 22px/1.2 var(--font);text-wrap:balance}
 dialog p{margin:0}
 .desc{color:var(--mut)}
