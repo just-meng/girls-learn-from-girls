@@ -332,7 +332,11 @@ function setState(json) {
   me = S.me || '';
   if (S.access === 'out' && myKey) setKey('');   // signed out on the server, or taken off the list
   render();
+  try { localStorage.setItem(BOARD, json); } catch (e) {}
 }
+// The last board this browser saw, shown at once on the next visit while the server answers.
+const BOARD = 'skillx.board';
+const forgetBoard = () => { try { localStorage.removeItem(BOARD); } catch (e) {} };
 function refresh() {
   const g = gen;
   return api('getState', myKey).then(j => { if (g === gen && !busy) setState(j); }).catch(() => {});
@@ -866,6 +870,8 @@ document.querySelectorAll('[data-signout]').forEach(b => b.addEventListener('cli
   api('signOut', myKey).catch(() => {});
   setKey(''); gen++;
   setState(JSON.stringify({ ...S, access: 'out', me: '' }));
+  forgetBoard();   // after setState, which saves: the board still shows names, not for whoever uses this browser next
+  refresh();       // the visitors' board, without names
   whoStep('fSignIn');
 }));
 $('#dWho').addEventListener('close', () => { pending = null; });
@@ -895,6 +901,7 @@ document.addEventListener('click', e => {
 });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => S && renderField(), 150); });
 
+try { const last = localStorage.getItem(BOARD); if (last) setState(last); } catch (e) { forgetBoard(); }   // an old or broken copy: wait for the server
 refresh(); checkLogin();
 addEventListener('hashchange', checkLogin);
 setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 30000);
