@@ -6,10 +6,10 @@
  *   allowed : email | note | added   (the invite list, kept by hand: only these addresses can sign in)
  *   outbox  : kind | ref | name | detail | created   (news for the 8:00 email, see sendDigest: ready, published,
  *             signup, help, task; emptied once sent)
- *   tasks   : id | title | description | added   (things the host needs help with; members see them)
+ *   tasks   : id | title | description | added   (things the admin needs help with; members see them)
  *   helpers : taskId | name | added   (who said they will help with a task)
  *   requests : token | email | approver | intro | created | status   (approval requests from verified newcomers;
- *             approver = a member's email or 'host'; status open, approved, or nobody when no such member)
+ *             approver = a member's email or 'admin'; status open, approved, or nobody when no such member)
  *   logins  : token | email | created   (one-time sign-in links, emailed; each works once, for LINK_MINUTES)
  *   keys    : key | email | created   (one per signed-in browser. Every call sends its key and the server
  *             finds the person from it, never from a name the page sends. Delete a row to sign that
@@ -26,7 +26,7 @@
  *   history : skillId | when | taught | organised | learned   (one row per held session, written on
  *              reactivation; one name per line in a cell)
  *
- * Skills point at a category by its id, so the organiser can rename a category
+ * Skills point at a category by its id, so the admin can rename a category
  * (edit its name cell) without touching the skills. Never change an id.
  *
  * Emails stay in the sheet: they are never sent to the page. Organisers get the addresses of a skill's
@@ -98,7 +98,7 @@ const rules_ = () => ({ ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIE
 function getState(key) {
   const email = keyEmail_(key), ok = !!email && allowed_(email), p = ok ? byEmail_(email) : null;
   const access = p ? 'in' : ok ? 'join' : email ? 'pending' : 'out';
-  return '{"access":"' + access + '","admin":' + (ok && isHost_(email)) + ',"me":' + JSON.stringify(p ? String(p.name) : '')
+  return '{"access":"' + access + '","admin":' + (ok && isAdmin_(email)) + ',"me":' + JSON.stringify(p ? String(p.name) : '')
     + ',' + (ok ? board_() : public_(board_())).slice(1);
 }
 
@@ -190,12 +190,12 @@ function redeem(token) {
   });
 }
 
-// ---------- approval: a verified newcomer is let in by a member, or by the host ----------
+// ---------- approval: a verified newcomer is let in by a member, or by the admin ----------
 
 /**
- * Ask a member to approve me, by their email; or, with no member, introduce myself to the host. The
+ * Ask a member to approve me, by their email; or, with no member, introduce myself to the admin. The
  * answer is the same whether or not the member exists, so nobody can test who is registered. Each
- * newcomer has MAX_ASKS requests to members (counting ones to non-members) and MAX_ASKS to the host.
+ * newcomer has MAX_ASKS requests to members (counting ones to non-members) and MAX_ASKS to the admin.
  */
 function askApproval(key, member, intro) {
   const email = keyEmail_(key);
@@ -204,16 +204,16 @@ function askApproval(key, member, intro) {
   member = clean_(member).toLowerCase();
   intro = clean_(intro).slice(0, 300);
   if (!member && intro.length < 2) throw new Error('Introduce yourself in a line, please.');
-  const host = Session.getEffectiveUser().getEmail();
-  const to = member ? (allowed_(member) && byEmail_(member) ? member : '') : host;
+  const admin = Session.getEffectiveUser().getEmail();
+  const to = member ? (allowed_(member) && byEmail_(member) ? member : '') : admin;
   const token = secret_();
   withLock_(() => {
-    const mine = rows_('requests').filter(r => key_(r.email) === email && (String(r.approver) === 'host') === !member);
+    const mine = rows_('requests').filter(r => key_(r.email) === email && (String(r.approver) === 'admin') === !member);
     if (mine.length >= MAX_ASKS) {
-      throw new Error(member ? 'You have asked three times. If you know no one, introduce yourself to the host instead.'
-        : 'You have written to the host three times. Please wait for an answer.');
+      throw new Error(member ? 'You have asked three times. If you know no one, introduce yourself to the admin instead.'
+        : 'You have written to the admin three times. Please wait for an answer.');
     }
-    sheet_('requests').appendRow(["'" + token, email, member || 'host', safe_(intro), new Date(), to ? 'open' : 'nobody']);
+    sheet_('requests').appendRow(["'" + token, email, member || 'admin', safe_(intro), new Date(), to ? 'open' : 'nobody']);
   });
   if (!to) return true;
   try {
@@ -359,12 +359,12 @@ function removeSkill(key, skillId) {
   });
 }
 
-// ---------- tasks: the host asks for help ----------
+// ---------- tasks: the admin asks for help ----------
 
-/** The host (the account the app runs as) posts a task. */
+/** The admin (the account the app runs as) posts a task. */
 function addTask(key, title, description) {
   return locked_(key, () => {
-    host_(key);
+    admin_(key);
     title = clean_(title);
     if (!title || title.length > 40) throw new Error('Task: up to 40 characters, please.');
     const id = Utilities.getUuid().slice(0, 8);
@@ -373,17 +373,17 @@ function addTask(key, title, description) {
   });
 }
 
-/** The host removes a task (done, or no longer needed), with its helpers. */
+/** The admin removes a task (done, or no longer needed), with its helpers. */
 function removeTask(key, taskId) {
   return locked_(key, () => {
-    host_(key);
+    admin_(key);
     const rows = [...rows_('helpers').filter(h => String(h.taskId) === String(taskId)).map(h => ['helpers', h]),
       ...rows_('tasks').filter(t => String(t.id) === String(taskId)).map(t => ['tasks', t])];
     rows.sort((a, b) => b[1]._row - a[1]._row).forEach(([tab, r]) => sheet_(tab).deleteRow(r._row));
   });
 }
 
-/** "I'll help", tapped again to take it back. New helpers are in the host's morning email, with their address. */
+/** "I'll help", tapped again to take it back. New helpers are in the admin's morning email, with their address. */
 function helpTask(key, taskId) {
   return locked_(key, () => {
     const who = me_(key);
@@ -396,11 +396,11 @@ function helpTask(key, taskId) {
   });
 }
 
-const isHost_ = email => !!email && key_(email) === key_(Session.getEffectiveUser().getEmail());
+const isAdmin_ = email => !!email && key_(email) === key_(Session.getEffectiveUser().getEmail());
 
-function host_(key) {
+function admin_(key) {
   me_(key);
-  if (!isHost_(keyEmail_(key))) throw new Error('Only the host can do that.');
+  if (!isAdmin_(keyEmail_(key))) throw new Error('Only the admin can do that.');
 }
 
 // ---------- sessions (organisers only) ----------
@@ -599,7 +599,7 @@ function mailAll_(emails, subject, body) {
     throw new Error("Google's daily email limit is nearly used up, so not everyone could be emailed. Try again tomorrow.");
   }
   MailApp.sendEmail({
-    to: Session.getEffectiveUser().getEmail(),   // the organiser, who deployed the app
+    to: Session.getEffectiveUser().getEmail(),   // the admin, who deployed the app
     bcc: emails.join(','), name: 'girls* learn from girls*', subject, body,
   });
 }
@@ -658,7 +658,7 @@ function sendDigest() {
         lines.push('For "' + k.title + '", which you organise: ' + i.name + ' <' + emailOf_(i.name) + '> '
           + (role === 'teach' ? 'can teach.' : 'wants to learn.'));
       });
-      if (isHost_(p.email)) {
+      if (isAdmin_(p.email)) {
         uniq(of('help').map(i => i.ref + '\n' + i.name)).forEach(x => {
           const [id, who] = x.split('\n'), t = task(id);
           if (!t || !rows_('helpers').some(h => String(h.taskId) === id && key_(h.name) === key_(who))) return;   // taken back

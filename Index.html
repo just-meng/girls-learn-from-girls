@@ -14,7 +14,7 @@
   --font:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
   /* 8 category colours, in the order of the sheet's categories tab (max 8 categories).
      Palette: ColorBrewer Set2 ("Soft", chosen 2026-12-11). --on-* = text on the fill (higher WCAG contrast of white/ink). */
-  --task:#5b3cc4;--on-task:#fff;   /* the host's help-wanted bubbles: deliberately not a category colour */
+  --task:#5b3cc4;--on-task:#fff;   /* the admin's help-wanted bubbles: deliberately not a category colour */
   --cat0:#66c2a5;--on-cat0:#1d1f2b;--cat1:#fc8d62;--on-cat1:#1d1f2b;--cat2:#8da0cb;--on-cat2:#1d1f2b;--cat3:#e78ac3;--on-cat3:#1d1f2b;
   --cat4:#a6d854;--on-cat4:#1d1f2b;--cat5:#ffd92f;--on-cat5:#1d1f2b;--cat6:#e5c494;--on-cat6:#1d1f2b;--cat7:#b3b3b3;--on-cat7:#1d1f2b;
   --catx:#666666;--on-catx:#fff;      /* category not in the list → grey "Other" */
@@ -65,7 +65,7 @@ h1 .l{color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fil
 .b .c{font:600 .6em/1.2 var(--font);opacity:.85;margin-top:.4em;white-space:nowrap}
 .b.has{background:var(--c);color:var(--on-c)}
 .b.none{background:color-mix(in srgb,var(--c) 22%,var(--bg));border:2px dashed var(--c);color:var(--ink)}
-/* ripe = the bubble hops every 2.4 s (organiser's choice: runs even with reduced motion) */
+/* ripe = the bubble hops every 2.4 s (a design choice: runs even with reduced motion) */
 .b.task{background:var(--task);color:var(--on-task);border:3px solid var(--ink);box-shadow:0 0 0 5px color-mix(in srgb,var(--task) 28%,transparent)}
 .role.task button[aria-pressed=true]{background:var(--task);color:var(--on-task)}
 .b.ripe{animation:hop 2.4s ease-in-out var(--hop-delay,0s) infinite}
@@ -218,7 +218,7 @@ textarea{min-height:80px;resize:vertical}
     <p class="small">To take part, someone already on the board approves you. Whose email do you know?</p>
     <input id="askMember" type="email" placeholder="A member's email" aria-label="A member's email">
     <div class="prefs"><label><input type="checkbox" id="noOne">I don't know anyone yet</label></div>
-    <textarea id="askIntro" rows="2" maxlength="300" placeholder="One line about yourself, for the host" aria-label="One line about yourself" hidden></textarea>
+    <textarea id="askIntro" rows="2" maxlength="300" placeholder="One line about yourself, for the admin" aria-label="One line about yourself" hidden></textarea>
     <p class="small" id="askDone" hidden></p>
     <p class="err" id="askErr" hidden></p>
     <button class="btn">Ask for approval</button>
@@ -367,7 +367,7 @@ let firstPaint = true;
 function renderField() {
   const field = $('#field');
   const sk = skills().sort((a, b) => a.past - b.past || b.n - a.n || b.teach.length - a.teach.length || a.title.localeCompare(b.title));
-  // the host's tasks come first, at a fixed large size (members only: visitors get none)
+  // the admin's tasks come first, at a fixed large size (members only: visitors get none)
   const list = [...(S.tasks || []).map(t => ({ ...t, task: true, id: 'task:' + t.id })), ...sk];
   $('#fieldState').hidden = list.length > 0;
   $('#fieldState').textContent = 'Nothing here yet. Tap + to add the first skill.';
@@ -458,7 +458,7 @@ function renderTask(id) {
     ${S.admin ? `${names('Helping', t.helpers)}<button class="btn ghost" id="rmTask">✓ Done: remove the task</button>`
       : `<div class="roles"><section class="role task"><button data-help aria-pressed="${mine}"><span class="ic">🙌</span><span>I'll help</span><b>${t.helpers.length}</b></button>
         <div class="faces">${t.helpers.map(n => `<span>${esc(n)}</span>`).join('')}</div></section></div>
-        <p class="small">The host hears about it in the morning email, with your name and address.</p>`}`;
+        <p class="small">The admin hears about it in the morning email, with your name and address.</p>`}`;
 }
 
 function renderSkill() {
@@ -611,7 +611,7 @@ function toggleRole(id, role) {
     write('toggle', [id, role], () => {
       const i = S.links.findIndex(l => l.skillId === id && l.role === role && key(l.name) === key(me));
       if (i >= 0) S.links.splice(i, 1); else signUp(id, role);
-    }).then(ok => {   // only once the server has made her organiser: it refuses if the contacts email cannot go out
+    }).then(ok => {   // only once the server has made them organiser: it refuses if the contacts email cannot go out
       if (ok && claiming) celebrate(CHEERS[Math.floor(Math.random() * CHEERS.length)]);
     });
     pop(id);
@@ -656,7 +656,7 @@ $('#fAdd').addEventListener('submit', e => {
   e.preventDefault();
   const role = (e.submitter && e.submitter.value) || 'learn';
   const title = $('#addTitle').value.trim(), desc = $('#addDesc').value.trim();
-  if (role === 'task') {   // the host asks for help: no category, no role
+  if (role === 'task') {   // the admin asks for help: no category, no role
     if (!title) { $('#addTitle').reportValidity(); return; }
     $('#dAdd').close();
     write('addTask', [title, desc], () => (S.tasks = S.tasks || []).push({ id: 'tmp-' + Date.now(), title, description: desc, helpers: [] }))
@@ -761,7 +761,7 @@ $('#fPending').addEventListener('submit', e => {
   btn.disabled = true; $('#askErr').hidden = true;
   api('askApproval', myKey, member, noOne ? $('#askIntro').value : '').then(() => {
     btn.disabled = false;
-    $('#askDone').textContent = noOne ? '✓ Sent to the host. You will get an email once you are approved.'
+    $('#askDone').textContent = noOne ? '✓ Sent to the admin. You will get an email once you are approved.'
       : `✓ If ${member} is registered, they'll get your request. You will get an email once you are approved.`;
     $('#askDone').hidden = false; $('#askMember').value = '';
   }).catch(err => { btn.disabled = false; fail('#askErr', err); });

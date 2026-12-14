@@ -11,7 +11,7 @@ const artifact = process.argv.includes('--artifact');
 
 const demo = process.argv.includes('--demo') ? `
 // Invite list, then sign the example people in the way the page does (link → key → name).
-const EXAMPLE = [...['anna','bea','chiara','dana','eli','fatma','gina','new'].map(n => n + '@example.org'), 'organiser@x.org'];   // the last: the host account (gas-mock)
+const EXAMPLE = [...['anna','bea','chiara','dana','eli','fatma','gina','new'].map(n => n + '@example.org'), 'admin@x.org'];   // the last: the admin account (gas-mock)
 EXAMPLE.forEach(e => sheet_('allowed').appendRow([e, 'example', new Date()]));
 const K = {};
 ['Anna','Bea','Chiara','Dana','Eli','Fatma','Gina'].forEach(n => {
@@ -19,11 +19,11 @@ const K = {};
   K[n] = redeem(/\\?login=(\\w+)/.exec(mail.sent[mail.sent.length - 1].body)[1]).key;
   join(K[n], n);
 });
-requestLink('organiser@x.org');
-K.Host = redeem(/\\?login=(\\w+)/.exec(mail.sent[mail.sent.length - 1].body)[1]).key;
-join(K.Host, 'Host');
-addTask(K.Host, 'Book a room for the next retreat', 'Call the conference centre and compare two offers.');
-helpTask(K.Anna, JSON.parse(getState(K.Host)).tasks[0].id);
+requestLink('admin@x.org');
+K.Admin = redeem(/\\?login=(\\w+)/.exec(mail.sent[mail.sent.length - 1].body)[1]).key;
+join(K.Admin, 'Admin');
+addTask(K.Admin, 'Book a room for the next retreat', 'Call the conference centre and compare two offers.');
+helpTask(K.Anna, JSON.parse(getState(K.Admin)).tasks[0].id);
 const real = { getState, addSkill, toggle, addCategory, check, publish };
 { // the seed below names people; Code.gs wants their keys
 const getState = () => real.getState(K.Anna), addSkill = (n, ...a) => real.addSkill(K[n], ...a),
@@ -95,7 +95,7 @@ window.google = { script: { get run() {
 } };`;
 
 // One quiet line so viewers know the data is made up.
-const noteHtml = `<p class="proto">Example data · resets on reload${demo ? ' · sign in as bea@example.org (organiser), organiser@x.org (the host, posts tasks), new@example.org (invited, new), or any other address to try being approved · emails show up in a box at the bottom left' : ''}</p>`;
+const noteHtml = `<p class="proto">Example data · resets on reload${demo ? ' · sign in as bea@example.org (organiser), admin@x.org (the admin, posts tasks), new@example.org (invited, new), or any other address to try being approved · emails show up in a box at the bottom left' : ''}</p>`;
 const noteCss = `<style>.proto{max-width:1100px;margin:10px auto 0;text-align:center;font-size:13px;color:var(--mut)}
 .inbox{position:fixed;left:16px;bottom:16px;z-index:30;max-width:300px;display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--hair);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.2)}</style>`;
 

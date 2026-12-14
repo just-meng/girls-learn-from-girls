@@ -32,7 +32,7 @@ function makeGas() {
       getRemainingDailyQuota: () => mail.quota,
       sendEmail(m) { mail.sent.push(m); mail.quota -= [m.to, m.bcc].filter(Boolean).join(',').split(',').length; },
     },
-    Session: { getEffectiveUser: () => ({ getEmail: () => 'organiser@x.org' }), getScriptTimeZone: () => 'UTC' },
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'admin@x.org' }), getScriptTimeZone: () => 'UTC' },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/x/exec' }) },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ({

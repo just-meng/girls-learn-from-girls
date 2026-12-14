@@ -61,7 +61,7 @@ const ripeR = [...people, ['addSkill', 'Anna', 'R', '', 'teach', 'c2'],
   ...['Bea', 'Chiara', 'Dana'].map(n => ['toggle', n, '00000001', 'learn'])];
 const R = 'R (Coding)';
 const rLinks = ['R:Anna:teach', 'R:Bea:learn', 'R:Chiara:learn', 'R:Dana:learn'];
-const everyone = 'organiser@x.org | anna@x.org,bea@x.org,chiara@x.org,dana@x.org,eli@x.org';
+const everyone = 'admin@x.org | anna@x.org,bea@x.org,chiara@x.org,dana@x.org,eli@x.org';
 // The morning email: one per person with news. D(address, ...items) is how a case expects one.
 const DIGEST = 'News from girls* learn from girls*';
 const D = (to, ...items) => `digest -> ${to}: ${items.join(' | ')}`;
@@ -234,26 +234,26 @@ const CASES = [
     ];
   })(),
 
-  // admin tasks: the host posts them; members say they'll help, and the host hears in the morning email
+  // admin tasks: the admin posts them; members say they'll help, and the admin hears in the morning email
   ...(() => {
-    const host = ['join', 'Host', 'organiser@x.org'];   // the account the app runs as (Session.getEffectiveUser)
-    const post = ['addTask', 'Host', 'Book the room', 'For the next retreat'];
+    const admin = ['join', 'Admin', 'admin@x.org'];   // the account the app runs as (Session.getEffectiveUser)
+    const post = ['addTask', 'Admin', 'Book the room', 'For the next retreat'];
     const HW = 'Help wanted: "Book the room". For the next retreat';   // the ad, in every member's morning email
-    const base = { people: ['Host', 'Anna', 'Bea'], skills: [], links: [] };
+    const base = { people: ['Admin', 'Anna', 'Bea'], skills: [], links: [] };
     return [
-      { name: 'the host posts a task; several members help; the offers are in the host\'s morning email, with addresses',
-        steps: [host, anna, bea, post, ['helpTask', 'Anna', 'T1'], ['helpTask', 'Bea', 'T1'], ['digest']],
+      { name: 'the admin posts a task; several members help; the offers are in the admin\'s morning email, with addresses',
+        steps: [admin, anna, bea, post, ['helpTask', 'Anna', 'T1'], ['helpTask', 'Bea', 'T1'], ['digest']],
         expect: { ...base, tasks: ['Book the room:Anna+Bea'],
-          mails: [D('organiser@x.org', 'Anna <anna@x.org> will help with "Book the room".', 'Bea <bea@x.org> will help with "Book the room".'),
+          mails: [D('admin@x.org', 'Anna <anna@x.org> will help with "Book the room".', 'Bea <bea@x.org> will help with "Book the room".'),
             D('anna@x.org', HW), D('bea@x.org', HW)] } },
       { name: 'an offer taken back before the morning is no news; no ad for people with every email off',
-        steps: [host, anna, bea, ['setPrefs', 'Bea', false, false, false], post, ['helpTask', 'Anna', 'T1'], ['helpTask', 'Anna', 'T1'], ['digest']],
+        steps: [admin, anna, bea, ['setPrefs', 'Bea', false, false, false], post, ['helpTask', 'Anna', 'T1'], ['helpTask', 'Anna', 'T1'], ['digest']],
         expect: { ...base, tasks: ['Book the room:'], mails: [D('anna@x.org', HW)] } },
-      { name: 'only the host posts tasks', steps: [host, anna, ['addTask', 'Anna', 'Book the room', '']], error: /Only the host/ },
-      { name: 'only the host removes a task', steps: [host, anna, post, ['removeTask', 'Anna', 'T1']], error: /Only the host/ },
-      { name: 'the host removes a task, helpers and all',
-        steps: [host, anna, post, ['helpTask', 'Anna', 'T1'], ['removeTask', 'Host', 'T1']],
-        expect: { people: ['Host', 'Anna'], skills: [], links: [], tasks: [] } },
+      { name: 'only the admin posts tasks', steps: [admin, anna, ['addTask', 'Anna', 'Book the room', '']], error: /Only the admin/ },
+      { name: 'only the admin removes a task', steps: [admin, anna, post, ['removeTask', 'Anna', 'T1']], error: /Only the admin/ },
+      { name: 'the admin removes a task, helpers and all',
+        steps: [admin, anna, post, ['helpTask', 'Anna', 'T1'], ['removeTask', 'Admin', 'T1']],
+        expect: { people: ['Admin', 'Anna'], skills: [], links: [], tasks: [] } },
     ];
   })(),
 
@@ -396,13 +396,13 @@ const APPROVAL = [
   ['three requests each, counting ones to non-members', (ctx, gas, zoe) => {
     ['a@x.org', 'b@x.org', 'c@x.org'].forEach(m => ctx.askApproval(zoe, m, ''));
     try { ctx.askApproval(zoe, 'anna@x.org', ''); return 'fourth sent'; } catch (e) { return [e.message, asks(gas).length]; }
-  }, ["You have asked three times. If you know no one, introduce yourself to the host instead.", 0]],
-  ['knowing no one: the request goes to the host, with an introduction', (ctx, gas, zoe) => {
+  }, ["You have asked three times. If you know no one, introduce yourself to the admin instead.", 0]],
+  ['knowing no one: the request goes to the admin, with an introduction', (ctx, gas, zoe) => {
     let without; try { ctx.askApproval(zoe, '', ' '); } catch (e) { without = e.message; }
     ctx.askApproval(zoe, '', 'PhD student in Kiel, met Bea at the retreat');
     const m = asks(gas).at(-1);
     return [without, m.to, m.body.includes('PhD student in Kiel, met Bea at the retreat')];
-  }, ['Introduce yourself in a line, please.', 'organiser@x.org', true]],
+  }, ['Introduce yourself in a line, please.', 'admin@x.org', true]],
   ['only a verified person can ask', (ctx) => {
     try { ctx.askApproval('', 'anna@x.org', ''); return 'asked'; } catch (e) { return e.message; }
   }, 'Please sign in again.'],
@@ -429,7 +429,7 @@ test('only members see names, hosts and Zoom links; everyone sees skills and cou
   ctx.toggle(key.Eli, id, 'organize');
   ['date', 'format', 'zoom'].forEach(c => ctx.check(key.Eli, id, c, true));
   ctx.publish(key.Eli, id, '2099-01-02T10:00:00.000Z', 'Fatma', 'https://zoom.us/j/secret');
-  const host = signIn(ctx, gas, 'organiser@x.org'); ctx.join(host, 'Host'); ctx.addTask(host, 'Book the room', '');
+  const admin = signIn(ctx, gas, 'admin@x.org'); ctx.join(admin, 'Admin'); ctx.addTask(admin, 'Book the room', '');
   const zoe = verify(ctx, gas, 'zoe@x.org');   // verified, waiting for approval
   const view = k => {
     const x = JSON.parse(ctx.getState(k));
