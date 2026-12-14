@@ -47,7 +47,8 @@ function makeGas() {
       put: (k, v, s) => cache.set(k, { v, until: s ? Date.now() + s * 1000 : 0 }), remove: k => cache.delete(k),
     }) },
     Utilities: { getUuid: () => String(++uuid).padStart(8, '0') + '-xxxx', formatDate: d => d.toISOString().slice(0, 16) },
-    HtmlService: {},
+    HtmlService: { createHtmlOutput: h => ({ html: h, setTitle() { return this; } }) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ content: t, setMimeType() { return this; }, getContent: () => t }) },
   };
 }
 if (typeof module !== 'undefined') module.exports = { makeGas };

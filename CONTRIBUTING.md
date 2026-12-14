@@ -33,9 +33,9 @@ All commands below run in this `girls-learn-from-girls` folder.
 | File | What it is |
 |---|---|
 | `Code.gs` | the server: a Google Apps Script that keeps the data in a Google Sheet and sends the emails |
-| `Index.html` | the whole page: HTML, CSS and JavaScript in one file |
+| `index.html` | the whole page: HTML, CSS and JavaScript in one file, served by GitHub Pages; it talks to `Code.gs` over the web |
 | `CODE_OF_CONDUCT.md` | the code of conduct; the page shows a copy of it |
-| `tools/build.js` | copies `CODE_OF_CONDUCT.md` into `Index.html` |
+| `tools/build.js` | copies `CODE_OF_CONDUCT.md` into `index.html` |
 | `test/code.test.js` | the tests, run against an in-memory stand-in for Google's services (`test/gas-mock.js`) |
 | `test/preview.js` | builds a local preview of the page |
 
@@ -53,7 +53,7 @@ This writes `preview.html`: the real page and the real `Code.gs`, running in you
 - There is no real email in the preview: sign-in links and approval requests appear in a box at the bottom left. Click **Open the link** in it.
 - Without `--demo` the board starts empty.
 
-After changing `Index.html` or `Code.gs`, run the command again and reload the page.
+After changing `index.html` or `Code.gs`, run the command again and reload the page.
 
 ## Run the tests
 
@@ -63,7 +63,9 @@ node --test test/*.test.js
 
 All of them should pass (`ℹ fail 0` at the end). They cover the server's rules (who may do what, which emails go out), and check that the page's script is valid and shows the current code of conduct.
 
-If you change `CODE_OF_CONDUCT.md`, also run `node tools/build.js`, which copies it into `Index.html`; the tests remind you if you forget.
+If you change `CODE_OF_CONDUCT.md`, also run `node tools/build.js`, which copies it into `index.html`; the tests remind you if you forget.
+
+Once merged, a change to `index.html` is live on GitHub Pages a minute later; a change to `Code.gs` needs the admin to redeploy it in Google Apps Script.
 
 ## Make a change and propose it
 
@@ -76,7 +78,7 @@ If you change `CODE_OF_CONDUCT.md`, also run `node tools/build.js`, which copies
 2. Make your change. Check it in the preview and run the tests (see above).
 3. Save it as a commit:
    ```sh
-   git add Index.html          # the files you changed
+   git add index.html          # the files you changed
    git commit -m "Fix a typo in the welcome dialog"
    ```
 4. Upload the branch to your fork:

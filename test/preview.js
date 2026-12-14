@@ -1,4 +1,4 @@
-// Build a runnable prototype of the real page: Index.html + the real Code.gs running
+// Build a runnable prototype of the real page: index.html + the real Code.gs running
 // against an in-memory sheet (test/gas-mock.js).
 //   node test/preview.js [--demo]             → preview.html   (open in a browser)
 //   node test/preview.js --demo --artifact    → prototype.html (body-only, for a claude.ai artifact)
@@ -103,7 +103,7 @@ const mock = `<script>${read('test/gas-mock.js')}</script>
 <script>${read('Code.gs')}</script>
 <script>${shim}${demo}</script>`;
 
-let html = read('Index.html');
+let html = read('index.html');
 const once = (a, b) => { if (html.split(a).length !== 2) throw new Error('anchor not unique: ' + a); html = html.replace(a, b); };
 once('<main id="field"', noteHtml + '\n\n<main id="field"');
 once('<script>\n(() => {\n', noteCss + '\n<script>\n(() => {\n');

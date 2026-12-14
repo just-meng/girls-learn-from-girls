@@ -313,8 +313,14 @@ let myKey = '';
 try { myKey = localStorage.getItem('skillx.key') || ''; } catch (e) {}
 const setKey = k => { myKey = k; try { k ? localStorage.setItem('skillx.key', k) : localStorage.removeItem('skillx.key'); } catch (e) {} };
 
-const api = (fn, ...args) => new Promise((ok, fail) =>
-  google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](...args));
+// The server: Code.gs, deployed as a web app (README, Deploy). Requests go without any Google login
+// (credentials: 'omit'), so the board works for people signed in to several Google accounts. A plain-text
+// body keeps it a simple request (no CORS preflight). The local preview supplies google.script.run instead.
+const SERVER = 'https://script.google.com/macros/s/AKfycbzddNRD16YhtCk86pf0dAMu3A5o1d-O9TIBCsphiym7ZIWyCY33pzFsBh92XVw8L-ip/exec';
+const api = (fn, ...args) => window.google && google.script && google.script.run
+  ? new Promise((ok, fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](...args))
+  : fetch(SERVER, { method: 'POST', body: JSON.stringify({ fn, args }), credentials: 'omit' })
+    .then(r => r.json()).then(r => { if (!r.ok) throw new Error(r.error); return r.result; });
 
 let tt;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, 2800); }
@@ -551,7 +557,7 @@ function renderSkill() {
     <span class="tag">${esc(catName(s.categoryId))}</span>
     <h2>${esc(s.title)}</h2>
     ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
-    ${history(s)}
+    ${pastRounds(s)}
     ${s.past ? pastView(s) : s.organiser ? organiserView(s) : `
     <div class="roles">${role('learn', '🙋', 'I want to learn', s.learn)}${role('teach', '🎓', 'I can teach', s.teach)}</div>
     <div class="roles">${role('organize', '📋', 'I will organise the session', s.organize)}</div>
@@ -624,7 +630,7 @@ function pastView(s) {
     <div class="again"><button class="btn ghost" data-reactivate="learn">🙋 I want to learn</button><button class="btn ghost" data-reactivate="teach">🎓 I can teach</button></div>`;
 }
 // Earlier rounds of a reactivated skill, one line each, newest first.
-function history(s) {
+function pastRounds(s) {   // not "history": that would hide the browser's window.history
   const h = (S.history || []).filter(x => x.skillId === s.id).sort((a, b) => b.when.localeCompare(a.when));
   if (!h.length) return '';
   const date = iso => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
@@ -802,25 +808,22 @@ $('#fSignIn').addEventListener('submit', e => {
 $('#tryAgain').addEventListener('click', () => whoStep('fSignIn'));
 let usedToken = '';
 function checkLogin() {
-  google.script.url.getLocation(loc => {
-    const a = loc.parameter && loc.parameter.approve;
-    if (a && a !== usedToken) {   // a member opened an Approve link
-      usedToken = a;
-      try { google.script.history.replace(null, {}, ''); } catch (e) {}
-      api('approve', a).then(r => toast('✓ Approved: ' + r.email + ' has been told by email')).catch(err => toast(msg(err)));
-      return;
-    }
-    const t = loc.parameter && loc.parameter.login;
-    if (!t || t === usedToken) return;
-    usedToken = t;
-    try { google.script.history.replace(null, {}, ''); } catch (e) {}   // the link works once: drop it from the address
-    gen++;
-    api('redeem', t).then(r => { setKey(r.key); return api('getState', myKey); }).then(j => {
-      setState(j);
-      if (S.access === 'join' || S.access === 'pending') openWho();
-      else { identified(); toast('👋 Welcome, ' + me); }
-    }).catch(err => { if (me) toast(msg(err)); else { openWho(); fail('#signErr', err); } });
-  });
+  // ?login=… / ?approve=… from an email (the preview uses #… instead); each link works once, so drop it from the address
+  const q = new URLSearchParams(location.search.slice(1) + '&' + location.hash.slice(1));
+  const a = q.get('approve'), t = q.get('login');
+  if (!(a || t) || (a || t) === usedToken) return;
+  usedToken = a || t;
+  window.history.replaceState(null, '', location.pathname);
+  if (a) {   // a member opened an Approve link
+    api('approve', a).then(r => toast('✓ Approved: ' + r.email + ' has been told by email')).catch(err => toast(msg(err)));
+    return;
+  }
+  gen++;
+  api('redeem', t).then(r => { setKey(r.key); return api('getState', myKey); }).then(j => {
+    setState(j);
+    if (S.access === 'join' || S.access === 'pending') openWho();
+    else { identified(); toast('👋 Welcome, ' + me); }
+  }).catch(err => { if (me) toast(msg(err)); else { openWho(); fail('#signErr', err); } });
 }
 function identified() {
   const fn = pending; pending = null;   // grab before close(), whose handler clears it

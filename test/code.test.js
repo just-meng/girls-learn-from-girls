@@ -171,7 +171,7 @@ const CASES = [
     expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize'],
       mails: ['Contacts for "R" -> eli@x.org'],
       lastMail: 'Thank you for organising "R". Here is everyone signed up, to schedule the session with them.\n\nTeaching:\nAnna <anna@x.org>\n\n'
-        + 'Learning:\nBea <bea@x.org>\nChiara <chiara@x.org>\nDana <dana@x.org>\n\nAnyone who signs up later is in your morning email.\nhttps://script.google.com/macros/s/x/exec\n' } },
+        + 'Learning:\nBea <bea@x.org>\nChiara <chiara@x.org>\nDana <dana@x.org>\n\nAnyone who signs up later is in your morning email.\nhttps://just-meng.github.io/girls-learn-from-girls/\n' } },
   { name: "a later sign-up is in the other organisers' morning email, not the person's own",
     steps: [...ripeR, ['digest'], ['toggle', 'Eli', '00000001', 'organize'], ['toggle', 'Anna', '00000001', 'organize'], ['toggle', 'Eli', '00000001', 'learn'], ['digest']],
     expect: { people: people.map(p => p[1]), skills: [R], links: [...rLinks, 'R:Eli:organize', 'R:Anna:organize', 'R:Eli:learn'],
@@ -466,16 +466,35 @@ test('emails never reach the page', () => {
 
 // A stray `//` once swallowed the rest of a line and broke the whole page; the server tests cannot see that.
 test("the page's script parses", () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'Index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   assert.ok(scripts.length > 0);
   for (const src of scripts) assert.doesNotThrow(() => new vm.Script(src));
 });
 
-// The page carries a copy of CODE_OF_CONDUCT.md (Apps Script serves only Index.html); `node tools/build.js` refreshes it.
+// The page carries a copy of CODE_OF_CONDUCT.md (Apps Script serves only index.html); `node tools/build.js` refreshes it.
 test('the page shows the current CODE_OF_CONDUCT.md', () => {
   const { build } = require('../tools/build');
-  const html = fs.readFileSync(path.join(__dirname, '..', 'Index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const md = fs.readFileSync(path.join(__dirname, '..', 'CODE_OF_CONDUCT.md'), 'utf8');
-  assert.strictEqual(html, build(html, md), 'Index.html is out of date: run `node tools/build.js`');
+  assert.strictEqual(html, build(html, md), 'index.html is out of date: run `node tools/build.js`');
+});
+
+// The page (on GitHub Pages) calls the server through doPost: only the functions meant for it, errors as data.
+test('the page talks to the server through doPost, and only to the functions meant for it', () => {
+  const { ctx, gas } = server();
+  const post = body => JSON.parse(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent());
+  ctx.sheet_('allowed').appendRow(['anna@x.org', 'test', new Date()]);
+  const got = [
+    post({ fn: 'requestLink', args: ['anna@x.org'] }),
+    post({ fn: 'requestLink', args: ['anna@'] }),
+    post({ fn: 'sendDigest', args: [] }),
+    post({ fn: 'setupDigest', args: [] }),
+    post({ fn: 'sheet_', args: ['people'] }),
+    post('not json'),
+  ];
+  assert.deepStrictEqual(got, [{ ok: true, result: true }, { ok: false, error: 'That email looks incomplete.' },
+    { ok: false, error: 'Unknown request.' }, { ok: false, error: 'Unknown request.' }, { ok: false, error: 'Unknown request.' },
+    { ok: false, error: 'Bad request.' }]);
+  assert.ok(gas.mail.sent.at(-1).body.includes('https://just-meng.github.io/girls-learn-from-girls/?login='));   // links go to the page
 });

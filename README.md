@@ -1,6 +1,6 @@
 # girls\* learn from girls\*
 
-A safe space where female, trans, inter and non-binary scientists learn and grow together: a small skill-sharing board, first made for the 4th SFB women's retreat. It runs as a **Google Apps Script web app**; the data lives in a **Google Sheet** in the admin's Drive.
+A safe space where female, trans, inter and non-binary scientists learn and grow together: a small skill-sharing board, first made for the 4th SFB women's retreat. The page is served by **GitHub Pages** (https://just-meng.github.io/girls-learn-from-girls/); its server is a **Google Apps Script web app**, and the data lives in a **Google Sheet** in the admin's Drive.
 
 ## What it does
 
@@ -33,13 +33,20 @@ A free Google account can email about 100 recipients a day; the daily email alwa
 
 ## Deploy
 
-1. Use a **dedicated Google account** for the app, in a **private window or its own browser profile** where no other Google account is signed in. (With several accounts signed in, *Extensions → Apps Script* opens under the default one and says the file cannot be opened.) Create a Google Sheet there.
-2. **Extensions → Apps Script.** Paste `Code.gs`; add an HTML file named `Index` with `Index.html`. In **Project Settings**, set the time zone (e.g. Europe/Berlin): the daily email goes out at 8:00 in it.
-3. **Deploy → New deployment → Web app**. *Description:* a label only you see, to tell versions apart (e.g. "first version"). *Execute as:* Me, *Who has access:* Anyone. Authorise (the "unverified app" warning is expected for your own script).
-4. Run `setupDigest` once from the editor to switch on the daily email.
-5. Add the addresses to approve from the start to the `allowed` tab, then share the `…/exec` link.
+**The server (Google):**
 
-To update: paste the new files, then **Manage deployments → ✎ → Version: New version**, with a description of what changed (e.g. "code of conduct added"). The link stays the same.
+1. Use a **dedicated Google account** for the app, in a **private window or its own browser profile** where no other Google account is signed in. (With several accounts signed in, *Extensions → Apps Script* opens under the default one and says the file cannot be opened.) Create a Google Sheet there.
+2. **Extensions → Apps Script.** Paste `Code.gs` (it is the only file needed there). In **Project Settings**, set the time zone (e.g. Europe/Berlin): the daily email goes out at 8:00 in it.
+3. **Deploy → New deployment → Web app**. *Description:* a label only you see, to tell versions apart (e.g. "first version"). *Execute as:* Me, *Who has access:* Anyone. Authorise (the "unverified app" warning is expected for your own script). Copy the web app URL (ending in `/exec`).
+4. Run `setupDigest` once from the editor to switch on the daily email.
+5. Add the addresses to approve from the start to the `allowed` tab.
+
+**The page (GitHub):**
+
+6. Put the `/exec` URL into `index.html` (`const SERVER = '…'`), commit and push. `PAGE_URL` in `Code.gs` must be the page's address, for the links in emails.
+7. In the repository: **Settings → Pages → Deploy from a branch**, branch `main`, folder `/ (root)`, **Save**. After a minute the board is at the page's address; share that link.
+
+**Updating:** a change to `index.html` goes live a minute after pushing. A change to `Code.gs`: paste it, then **Manage deployments → ✎ → Version: New version**, with a description of what changed. The `/exec` URL stays the same (a *New deployment* would make a new one).
 
 ## Looking after the data
 
@@ -50,7 +57,7 @@ All tabs are created on first use. Moderate by editing the sheet: delete a row t
 ```sh
 node --test test/*.test.js      # all server logic, against an in-memory sheet
 node test/preview.js --demo     # preview.html: the real page and Code.gs with example data
-node tools/build.js             # after editing CODE_OF_CONDUCT.md: copies it into Index.html
+node tools/build.js             # after editing CODE_OF_CONDUCT.md: copies it into index.html
 ```
 
 In the preview, use `bea@example.org` (an organiser), `admin@x.org` (the admin) or any other address; the emails appear in a box at the bottom left. Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).

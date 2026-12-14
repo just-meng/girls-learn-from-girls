@@ -80,10 +80,37 @@ const APPROVE_DAYS = 14;
 // people from signing in that day.
 const MAIL_RESERVE = 20;
 
+// The page lives on GitHub Pages (index.html in the repository); emails link there. This script is
+// only its server: the page calls it through doPost.
+const PAGE_URL = 'https://just-meng.github.io/girls-learn-from-girls/';
+
+// What the page may call. Everything else (sendDigest, setupDigest, helpers) cannot be reached from outside.
+const API = { getState, requestLink, redeem, signOut, prefs, join, setPrefs, addSkill, addCategory, toggle, removeSkill,
+  check, publish, reactivate, askApproval, approve, addTask, removeTask, helpTask };
+
+/**
+ * The page's requests: a JSON body {fn, args}, answered with {ok, result} or {ok: false, error}. The page
+ * sends them without any Google login, which is what makes the board work for people signed in to
+ * several Google accounts (Google's own page channel fails for them).
+ */
+function doPost(e) {
+  let req;
+  try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'Bad request.' }); }
+  const fn = Object.prototype.hasOwnProperty.call(API, req.fn) ? API[req.fn] : null;
+  if (!fn) return json_({ ok: false, error: 'Unknown request.' });
+  try {
+    return json_({ ok: true, result: fn(...(Array.isArray(req.args) ? req.args : [])) });
+  } catch (err) {
+    return json_({ ok: false, error: err.message });
+  }
+}
+
+const json_ = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+
+/** Opening the script's own address: point to the board. */
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('girls* learn from girls*')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  return HtmlService.createHtmlOutput('<p style="font:16px sans-serif">The board is at <a href="' + PAGE_URL + '" target="_top">'
+    + PAGE_URL + '</a>.</p>').setTitle('girls* learn from girls*');
 }
 
 // ---------- reads ----------
@@ -173,7 +200,7 @@ function requestLink(email) {
     sheet_('logins').appendRow(["'" + token, email, new Date()]);
   });
   mailTo_([email], 'Your sign-in link for girls* learn from girls*',
-    'Open this link to sign in:\n' + ScriptApp.getService().getUrl() + '?login=' + token + '\n\n'
+    'Open this link to sign in:\n' + PAGE_URL + '?login=' + token + '\n\n'
       + 'It works once, within ' + LINK_MINUTES + ' minutes, and signs in the browser you open it in. '
       + 'If you did not ask for it, you can ignore this email.\n');
   cache.put('link:' + email, '1', 60);
@@ -225,7 +252,7 @@ function askApproval(key, member, intro) {
     mailTo_([to], who + ' asks to join girls* learn from girls*',
       who + ' has confirmed this address and asks to join.\n' + (intro ? '\nThey write: "' + intro + '"\n' : '')
         + '\nApprove only people you know and trust; every approval is recorded. To approve, open:\n'
-        + ScriptApp.getService().getUrl() + '?approve=' + token + '\n\nOtherwise, just ignore this email.\n');
+        + PAGE_URL + '?approve=' + token + '\n\nOtherwise, just ignore this email.\n');
   } catch (e) {
     console.error('Approval request from ' + email + ' not sent: ' + e.message);   // the answer must not differ
   }
@@ -245,7 +272,7 @@ function approve(token) {
   });
   mailTo_([String(req.email)], "You're in: girls* learn from girls*",
     'You have been approved. You can now add skills, sign up to learn, teach or organise, and see who is taking part:\n'
-      + ScriptApp.getService().getUrl() + '\n\nIn the browser you confirmed your address with, you are signed in already.\n');
+      + PAGE_URL + '\n\nIn the browser you confirmed your address with, you are signed in already.\n');
   return { email: String(req.email) };
 }
 
@@ -446,7 +473,7 @@ function publish(key, skillId, when, host, zoom) {
       mailAll_(subscribers_('published', skillId), (s.published ? 'Changed: ' : 'Invitation: ') + '"' + skill.title + '" on ' + day,
         (s.published ? 'The session has changed. ' : '') + 'You are invited to "' + skill.title + '".\n\n'
           + 'When: ' + day + '\nHosted by: ' + host + '\nJoin on Zoom: ' + zoom + '\n\n'
-          + 'Who teaches and who signed up: ' + ScriptApp.getService().getUrl() + '\n');
+          + 'Who teaches and who signed up: ' + PAGE_URL + '\n');
     } else queue_('published', skillId, '', s.published ? 'changed' : 'new');
     saveSession_(skillId, { checks: s.checks, when: t.toISOString(), host, zoom, published: true });
   });
@@ -541,7 +568,7 @@ function sendContacts_(who, skillId) {
   mailTo_([emailOf_(who)], 'Contacts for "' + skill.title + '"',
     'Thank you for organising "' + skill.title + '". Here is everyone signed up, to schedule the session with them.\n\n'
       + 'Teaching:\n' + list('teach') + '\n\nLearning:\n' + list('learn') + '\n\n'
-      + 'Anyone who signs up later is in your morning email.\n' + ScriptApp.getService().getUrl() + '\n');
+      + 'Anyone who signs up later is in your morning email.\n' + PAGE_URL + '\n');
 }
 
 /** A new teacher or learner is news for the skill's organisers (except the person themselves), in the morning email. */
@@ -637,7 +664,7 @@ function sendDigest() {
     const links = rows_('links');
     const inSkill = (id, role) => links.filter(l => String(l.skillId) === String(id) && (!role || l.role === role)).map(l => String(l.name));
     const tz = Session.getScriptTimeZone();
-    const url = ScriptApp.getService().getUrl();
+    const url = PAGE_URL;
     const mails = [];
     rows_('people').filter(p => allowed_(p.email)).forEach(p => {
       const me = String(p.name), mine = id => inSkill(id).some(n => key_(n) === key_(me));
