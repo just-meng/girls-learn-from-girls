@@ -19,7 +19,7 @@ Anyone with the link can look at the board, but only approved members see names,
 7. Add the addresses you want approved from the start to the `allowed` tab (column `email`, one per row; it is created on the first visit, or create it yourself with the headers `email`, `note`, `added`).
 8. Share the `…/exec` URL with participants.
 
-The tabs `allowed`, `requests`, `logins`, `keys`, `people`, `skills`, `links`, `categories`, `notified`, `sessions` and `history` are created on the first visit. `categories` starts with five entries (Methods & stats, Coding, Tools, Career, Communication). Participants can add more, up to 8, one per colour. The row order sets the colour order. To rename a category, edit its `name` in the `categories` tab; its skills follow, because `skills.categoryId` points at the category's `id` (`c1`, `c2`, …). Never edit the `id` column. A skill whose `categoryId` matches no row shows as grey "Other".
+The tabs `allowed`, `requests`, `logins`, `keys`, `people`, `tasks`, `helpers`, `skills`, `links`, `categories`, `notified`, `sessions` and `history` are created on the first visit. `categories` starts with five entries (Methods & stats, Coding, Tools, Career, Communication). Participants can add more, up to 8, one per colour. The row order sets the colour order. To rename a category, edit its `name` in the `categories` tab; its skills follow, because `skills.categoryId` points at the category's `id` (`c1`, `c2`, …). Never edit the `id` column. A skill whose `categoryId` matches no row shows as grey "Other".
 
 ### Updating the code later
 
@@ -31,6 +31,10 @@ Nobody both teaches and learns the same skill: signing up for one drops the othe
 
 The `sessions` tab holds one row per skill being organised: the ticked steps, the time (ISO, UTC), the Zoom link, whether it is published, and the host. When a skill is reactivated, its held session moves to the `history` tab: the time and the names of who taught, organised and wanted to learn, one name per line.
 
+## Tasks: asking for help
+
+The host (whoever signs in with the Google account the app runs as) can post tasks they need help with: tap ＋, type the task, and choose *Post as a task I need help with*. Tasks show as large violet bubbles that hop, ahead of the skills, and only to approved members. A member taps one and then *I'll help*; the host gets an email with the helper's name and address (several people can help, and tapping again takes the offer back). The host's own view of a task lists the helpers and has *Done: remove the task*. Tasks live in the `tasks` tab, helpers in `helpers`.
+
 ## Emails
 
 All emails go out from the Google account that deployed the script (*Execute as: Me*), so replies come to you. The sender name shows as *girls\* learn from girls\**.
@@ -41,6 +45,7 @@ All emails go out from the Google account that deployed the script (*Execute as:
 | Invitation / Changed | everyone who ticked *a session is published*, in Bcc | each time organisers publish or change a session |
 | Contacts | the new organiser | on signing up to organise: every teacher and learner with their email address, for scheduling |
 | New sign-up | the skill's organisers | when someone signs up to teach or learn a skill that has organisers |
+| Help offered | the host | when a member taps *I'll help* on a task |
 
 People who ticked *only for skills I teach, learn or organise* get the first two only for those skills. The choices are the `ready`, `published` and `mine` columns of the `people` tab (`TRUE`/`FALSE`; blank means the defaults, for people who joined before the choice existed). Bcc emails are addressed to you, so recipients see your address in *To:* but not each other's. The page never shows email addresses, because without passwords anything on the page is readable by anyone; organisers get them by email instead.
 

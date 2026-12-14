@@ -47,6 +47,7 @@ function summary(ctx, gas, viewer) {
     mails: board(gas).map(m => `${m.subject} -> ${m.to}` + (m.bcc ? ` | ${m.bcc}` : '')),
     lastMail: (board(gas).at(-1) || {}).body,
     sessions: s.sessions.map(x => `${title(x.skillId)}:${x.checks.join(',')}:${x.when}:${x.host}:${x.zoom}:${x.published ? 'published' : 'draft'}`),
+    tasks: (s.tasks || []).map(t => `${t.title}:${t.helpers.join('+')}`),
     history: s.history.map(h => `${title(h.skillId)}:${h.when} taught ${h.taught} organised ${h.organised} learned ${h.learned}`),
   };
 }
@@ -220,6 +221,31 @@ const CASES = [
     ];
   })(),
 
+  // admin tasks: the host posts them; members say they'll help, and each new helper emails the host
+  ...(() => {
+    const host = ['join', 'Host', 'organiser@x.org'];   // the account the app runs as (Session.getEffectiveUser)
+    const post = ['addTask', 'Host', 'Book the room', 'For the next retreat'];
+    const base = { people: ['Host', 'Anna', 'Bea'], skills: [], links: [] };
+    return [
+      { name: 'the host posts a task; several members help; each new helper emails the host with their address',
+        steps: [host, anna, bea, post, ['helpTask', 'Anna', 'T1'], ['helpTask', 'Bea', 'T1']],
+        expect: { ...base, tasks: ['Book the room:Anna+Bea'],
+          mails: ['Anna will help with "Book the room" -> organiser@x.org', 'Bea will help with "Book the room" -> organiser@x.org'],
+          lastMail: 'Bea <bea@x.org> will help with "Book the room".\n\nhttps://script.google.com/macros/s/x/exec\n' } },
+      { name: 'tapping again takes the offer back, without an email',
+        steps: [host, anna, bea, post, ['helpTask', 'Anna', 'T1'], ['helpTask', 'Anna', 'T1']],
+        expect: { ...base, tasks: ['Book the room:'], mails: ['Anna will help with "Book the room" -> organiser@x.org'] } },
+      { name: 'only the host posts tasks', steps: [host, anna, ['addTask', 'Anna', 'Book the room', '']], error: /Only the host/ },
+      { name: 'only the host removes a task', steps: [host, anna, post, ['removeTask', 'Anna', 'T1']], error: /Only the host/ },
+      { name: 'the host removes a task, helpers and all',
+        steps: [host, anna, post, ['helpTask', 'Anna', 'T1'], ['removeTask', 'Host', 'T1']],
+        expect: { people: ['Host', 'Anna'], skills: [], links: [], tasks: [] } },
+      { name: 'if the host cannot be emailed, the offer is not saved',
+        steps: [host, anna, post, ['quota', 0], ['try', 'helpTask', 'Anna', 'T1']],
+        expect: { people: ['Host', 'Anna'], skills: [], links: [], tasks: ['Book the room:'] } },
+    ];
+  })(),
+
   // text that looks like a formula is stored as text, not executed by Sheets
   { name: 'formula-looking input stays text',
     steps: [anna, ['addSkill', 'Anna', '=HYPERLINK("x")', '', 'learn', 'c2']],
@@ -243,7 +269,8 @@ for (const c of CASES) {
       return keys[k];
     };
     // '0000000n' in a step means the n-th skill added (ids are UUIDs, shared with sign-in secrets)
-    const sid = a => typeof a === 'string' && /^0{7}\d$/.test(a) && gas.book.skills ? String(gas.book.skills.rows[Number(a)][0]) : a;
+    const sid = a => typeof a === 'string' && /^0{7}\d$/.test(a) && gas.book.skills ? String(gas.book.skills.rows[Number(a)][0])
+      : typeof a === 'string' && /^T\d$/.test(a) && gas.book.tasks ? String(gas.book.tasks.rows[Number(a.slice(1))][0]) : a;   // 'T1': the first task
     const call = (fn, ...raw) => {
       const args = raw.map(sid);
       if (fn === 'join') {                                     // ['join', name, email, ...email choices]
@@ -273,7 +300,7 @@ for (const c of CASES) {
       // read the board as a member does (visitors see no names)
       const viewer = Object.values(keys).find(k => JSON.parse(ctx.getState(k)).access === 'in') || '';
       const got = summary(ctx, gas, viewer);
-      for (const k of ['categories', 'mails', 'lastMail', 'sessions', 'history']) if (!c.expect[k]) delete got[k];
+      for (const k of ['categories', 'mails', 'lastMail', 'sessions', 'history', 'tasks']) if (!c.expect[k]) delete got[k];
       assert.deepStrictEqual(got, c.expect);
     }
   });
@@ -390,15 +417,16 @@ test('only members see names, hosts and Zoom links; everyone sees skills and cou
   ctx.toggle(key.Eli, id, 'organize');
   ['date', 'format', 'zoom'].forEach(c => ctx.check(key.Eli, id, c, true));
   ctx.publish(key.Eli, id, '2099-01-02T10:00:00.000Z', 'Fatma', 'https://zoom.us/j/secret');
+  const host = signIn(ctx, gas, 'organiser@x.org'); ctx.join(host, 'Host'); ctx.addTask(host, 'Book the room', '');
   const zoe = verify(ctx, gas, 'zoe@x.org');   // verified, waiting for approval
   const view = k => {
     const x = JSON.parse(ctx.getState(k));
-    return { people: x.people.length, roles: x.links.map(l => l.role).join(','), skills: x.skills.map(s => s.title + '/' + s.addedBy).join(),
+    return { tasks: (x.tasks || []).length, people: x.people.length, roles: x.links.map(l => l.role).join(','), skills: x.skills.map(s => s.title + '/' + s.addedBy).join(),
       session: x.sessions.map(z => [z.when, z.host, z.zoom].join('|')).join(), anyName: /Anna|Bea|Chiara|Dana|Eli|Fatma/.test(JSON.stringify(x.links) + JSON.stringify(x.people) + JSON.stringify(x.sessions)) };
   };
-  const pub = { people: 0, roles: 'teach,learn,learn,learn,organize', skills: 'R/', session: '2099-01-02T10:00:00.000Z||', anyName: false };
+  const pub = { tasks: 0, people: 0, roles: 'teach,learn,learn,learn,organize', skills: 'R/', session: '2099-01-02T10:00:00.000Z||', anyName: false };
   assert.deepStrictEqual([view(''), view(zoe), view(key.Bea)], [pub, pub,
-    { people: 5, roles: 'teach,learn,learn,learn,organize', skills: 'R/Anna', session: '2099-01-02T10:00:00.000Z|Fatma|https://zoom.us/j/secret', anyName: true }]);
+    { tasks: 1, people: 6, roles: 'teach,learn,learn,learn,organize', skills: 'R/Anna', session: '2099-01-02T10:00:00.000Z|Fatma|https://zoom.us/j/secret', anyName: true }]);
 });
 
 test('emails never reach the page', () => {

@@ -14,6 +14,7 @@
   --font:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
   /* 8 category colours, in the order of the sheet's categories tab (max 8 categories).
      Palette: ColorBrewer Set2 ("Soft", chosen 2026-12-11). --on-* = text on the fill (higher WCAG contrast of white/ink). */
+  --task:#5b3cc4;--on-task:#fff;   /* the host's help-wanted bubbles: deliberately not a category colour */
   --cat0:#66c2a5;--on-cat0:#1d1f2b;--cat1:#fc8d62;--on-cat1:#1d1f2b;--cat2:#8da0cb;--on-cat2:#1d1f2b;--cat3:#e78ac3;--on-cat3:#1d1f2b;
   --cat4:#a6d854;--on-cat4:#1d1f2b;--cat5:#ffd92f;--on-cat5:#1d1f2b;--cat6:#e5c494;--on-cat6:#1d1f2b;--cat7:#b3b3b3;--on-cat7:#1d1f2b;
   --catx:#666666;--on-catx:#fff;      /* category not in the list → grey "Other" */
@@ -65,6 +66,8 @@ h1 .l{color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fil
 .b.has{background:var(--c);color:var(--on-c)}
 .b.none{background:color-mix(in srgb,var(--c) 22%,var(--bg));border:2px dashed var(--c);color:var(--ink)}
 /* ripe = the bubble hops every 2.4 s (organiser's choice: runs even with reduced motion) */
+.b.task{background:var(--task);color:var(--on-task);border:3px solid var(--ink);box-shadow:0 0 0 5px color-mix(in srgb,var(--task) 28%,transparent)}
+.role.task button[aria-pressed=true]{background:var(--task);color:var(--on-task)}
 .b.ripe{animation:hop 2.4s ease-in-out var(--hop-delay,0s) infinite}
 @keyframes hop{0%,55%,100%{transform:none}65%{transform:translateY(-22%) scale(1.03,.97)}75%{transform:translateY(0) scale(1.06,.92)}82%{transform:translateY(-8%)}90%{transform:none}}
 .b.mine::after{content:"✓";position:absolute;top:4%;right:4%;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 12px/22px var(--font)}
@@ -191,6 +194,7 @@ textarea{min-height:80px;resize:vertical}
     <button class="btn learn" name="role" value="learn">🙋 I want to learn</button>
     <button class="btn teach" name="role" value="teach">🎓 I can teach</button>
   </div>
+  <button class="btn" id="addAsTask" name="role" value="task" formnovalidate hidden style="background:var(--task);color:var(--on-task)">⭐ Post as a task I need help with</button>
 </form></dialog>
 
 <!-- identity -->
@@ -362,11 +366,13 @@ const els = new Map();
 let firstPaint = true;
 function renderField() {
   const field = $('#field');
-  const list = skills().sort((a, b) => a.past - b.past || b.n - a.n || b.teach.length - a.teach.length || a.title.localeCompare(b.title));
+  const sk = skills().sort((a, b) => a.past - b.past || b.n - a.n || b.teach.length - a.teach.length || a.title.localeCompare(b.title));
+  // the host's tasks come first, at a fixed large size (members only: visitors get none)
+  const list = [...(S.tasks || []).map(t => ({ ...t, task: true, id: 'task:' + t.id })), ...sk];
   $('#fieldState').hidden = list.length > 0;
   $('#fieldState').textContent = 'Nothing here yet. Tap + to add the first skill.';
   const W = field.clientWidth;
-  const rs = radii(list, W);
+  const rs = [...list.filter(s => s.task).map(() => Math.min(W * 0.2, 130)), ...radii(sk, W)];
   const ps = pack(list.map((s, i) => ({ id: s.id, r: rs[i] })), W);
   const margin = 24;
   const top = Math.min(0, ...ps.map(p => p.y - p.r)), bottom = Math.max(0, ...ps.map(p => p.y + p.r));
@@ -383,6 +389,13 @@ function renderField() {
       els.set(s.id, el);
     }
     seen.add(s.id);
+    if (s.task) {
+      el.className = 'b task ripe';
+      el.style.setProperty('--hop-delay', (i * 0.7) + 's');
+      const html = `<span class="t">⭐ ${esc(s.title)}</span><span class="c">🙌 ${s.helpers.length}</span>`;
+      if (el.innerHTML !== html) el.innerHTML = html;
+      el.setAttribute('aria-label', `Help wanted: ${s.title}, ${s.helpers.length} helping`);
+    } else {
     el.classList.toggle('has', s.teach.length > 0);
     el.classList.toggle('none', s.teach.length === 0);
     el.classList.toggle('ripe', s.ripe);
@@ -398,6 +411,7 @@ function renderField() {
       + (s.upcoming ? `<span class="c">📅 ${esc(day(s.session.when))}</span>` : '');
     if (el.innerHTML !== html) el.innerHTML = html;
     el.setAttribute('aria-label', `${s.title}: ${s.learn.length} want to learn, ${s.teach.length} can teach${s.ripe ? ', ready for a session' : ''}${s.organize.length ? `, ${s.organize.length} organising` : ''}${s.upcoming ? ', session on ' + when(s.session.when) : ''}${s.past ? ', past session' : ''}`);
+    }
     el.style.setProperty('--r', r + 'px');
     Object.assign(el.style, {
       width: 2 * r + 'px', height: 2 * r + 'px',
@@ -432,7 +446,23 @@ function render() {
   if (openId) renderSkill();
 }
 
+function renderTask(id) {
+  const t = (S.tasks || []).find(x => x.id === id);
+  if (!t) { $('#dSkill').close(); return; }
+  const mine = !!me && t.helpers.some(n => key(n) === key(me));
+  $('#skillBody').removeAttribute('style');
+  $('#skillBody').innerHTML = `<button type="button" class="x" data-close aria-label="Close">×</button>
+    <span class="tag" style="background:var(--task);color:var(--on-task)">Help wanted</span>
+    <h2>${esc(t.title)}</h2>
+    ${t.description ? `<p class="desc">${esc(t.description)}</p>` : ''}
+    ${S.admin ? `${names('Helping', t.helpers)}<button class="btn ghost" id="rmTask">✓ Done: remove the task</button>`
+      : `<div class="roles"><section class="role task"><button data-help aria-pressed="${mine}"><span class="ic">🙌</span><span>I'll help</span><b>${t.helpers.length}</b></button>
+        <div class="faces">${t.helpers.map(n => `<span>${esc(n)}</span>`).join('')}</div></section></div>
+        <p class="small">The host gets an email with your name and address.</p>`}`;
+}
+
 function renderSkill() {
+  if (String(openId).startsWith('task:')) return renderTask(openId.slice(5));
   const s = skills().find(x => x.id === openId);
   if (!s) { $('#dSkill').close(); return; }
   const inn = list => !!me && list.some(n => key(n) === key(me));
@@ -596,6 +626,7 @@ function signUp(id, role) {
 // ---------- add dialog ----------
 function openAdd() {
   const f = $('#fAdd'); f.reset(); $('#matches').innerHTML = '';
+  $('#addAsTask').hidden = !S.admin;
   $('#catPick').hidden = false;
   // one colour per category: offer "+ New" only while a colour is free
   $('#catPick').innerHTML = S.categories.map(c =>
@@ -624,6 +655,13 @@ $('#fAdd').addEventListener('submit', e => {
   e.preventDefault();
   const role = (e.submitter && e.submitter.value) || 'learn';
   const title = $('#addTitle').value.trim(), desc = $('#addDesc').value.trim();
+  if (role === 'task') {   // the host asks for help: no category, no role
+    if (!title) { $('#addTitle').reportValidity(); return; }
+    $('#dAdd').close();
+    write('addTask', [title, desc], () => (S.tasks = S.tasks || []).push({ id: 'tmp-' + Date.now(), title, description: desc, helpers: [] }))
+      .then(ok => ok && toast('⭐ Task posted'));
+    return;
+  }
   const picked = $('#catPick input:checked');
   const isNew = !!picked && picked.value === '__new' && !$('#catPick').hidden;
   const newName = isNew ? $('#newCat').value.trim() : '';
@@ -749,6 +787,10 @@ document.addEventListener('click', e => {
   const m = t.closest('[data-match]'); if (m) { $('#dAdd').close(); openSkill(m.dataset.match); return; }
   if (t.closest('#addBtn')) { ensureMe(openAdd); return; }
   const b = t.closest('#field .b'); if (b) { openSkill(b.dataset.id); return; }
+  if (t.closest('[data-help]')) { const id = openId.slice(5); ensureMe(() => write('helpTask', [id], () => {
+    const k = S.tasks.find(x => x.id === id), i = k.helpers.findIndex(n => key(n) === key(me));
+    if (i >= 0) k.helpers.splice(i, 1); else k.helpers.push(me); })); return; }
+  if (t.closest('#rmTask')) { const id = openId.slice(5); $('#dSkill').close(); write('removeTask', [id], () => { S.tasks = S.tasks.filter(x => x.id !== id); }); return; }
   const r = t.closest('#skillBody [data-role]'); if (r) { toggleRole(openId, r.dataset.role); return; }
   if (t.closest('#rmBtn')) { const id = openId; $('#dSkill').close(); write('removeSkill', [id], () => { S.skills = S.skills.filter(s => s.id !== id); S.links = S.links.filter(l => l.skillId !== id); }); return; }
   if (t.closest('#meBtn')) { openWho(); return; }

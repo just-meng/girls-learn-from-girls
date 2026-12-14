@@ -4,6 +4,8 @@
  * Data lives in the Google Sheet this script is attached to, in these tabs
  * (created automatically on first use):
  *   allowed : email | note | added   (the invite list, kept by hand: only these addresses can sign in)
+ *   tasks   : id | title | description | added   (things the host needs help with; members see them)
+ *   helpers : taskId | name | added   (who said they will help with a task)
  *   requests : token | email | approver | intro | created | status   (approval requests from verified newcomers;
  *             approver = a member's email or 'host'; status open, approved, or nobody when no such member)
  *   logins  : token | email | created   (one-time sign-in links, emailed; each works once, for LINK_MINUTES)
@@ -41,6 +43,8 @@ const SHEETS = {
   history: ['skillId', 'when', 'taught', 'organised', 'learned'],
   allowed: ['email', 'note', 'added'],
   requests: ['token', 'email', 'approver', 'intro', 'created', 'status'],
+  tasks: ['id', 'title', 'description', 'added'],
+  helpers: ['taskId', 'name', 'added'],
   logins: ['token', 'email', 'created'],
   keys: ['key', 'email', 'created'],
 };
@@ -87,7 +91,7 @@ const rules_ = () => ({ ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIE
 function getState(key) {
   const email = keyEmail_(key), ok = !!email && allowed_(email), p = ok ? byEmail_(email) : null;
   const access = p ? 'in' : ok ? 'join' : email ? 'pending' : 'out';
-  return '{"access":"' + access + '","me":' + JSON.stringify(p ? String(p.name) : '')
+  return '{"access":"' + access + '","admin":' + (ok && isHost_(email)) + ',"me":' + JSON.stringify(p ? String(p.name) : '')
     + ',' + (ok ? board_() : public_(board_())).slice(1);
 }
 
@@ -98,6 +102,7 @@ function getState(key) {
 function public_(board) {
   const b = JSON.parse(board);
   b.people = [];
+  b.tasks = [];
   b.skills = b.skills.map(k => ({ ...k, addedBy: '' }));
   b.links = b.links.map(l => ({ ...l, name: '' }));
   b.sessions = b.sessions.map(x => ({ ...x, host: '', zoom: '' }));
@@ -120,6 +125,10 @@ function board_() {
     })),
     links: rows_('links').map(l => ({
       skillId: String(l.skillId), name: String(l.name), role: String(l.role),
+    })),
+    tasks: rows_('tasks').map(t => ({
+      id: String(t.id), title: String(t.title), description: String(t.description),
+      helpers: rows_('helpers').filter(h => String(h.taskId) === String(t.id)).map(h => String(h.name)),
     })),
     sessions: rows_('sessions').map(r => ({ skillId: String(r.skillId), ...session_(r) })),
     history: rows_('history').map(h => ({
@@ -344,6 +353,52 @@ function removeSkill(key, skillId) {
     links.map(l => l._row).sort((a, b) => b - a).forEach(r => sheet_('links').deleteRow(r));
     sheet_('skills').deleteRow(skill._row);
   });
+}
+
+// ---------- tasks: the host asks for help ----------
+
+/** The host (the account the app runs as) posts a task. */
+function addTask(key, title, description) {
+  return locked_(key, () => {
+    host_(key);
+    title = clean_(title);
+    if (!title || title.length > 40) throw new Error('Task: up to 40 characters, please.');
+    sheet_('tasks').appendRow([Utilities.getUuid().slice(0, 8), safe_(title), safe_(String(description || '').trim().slice(0, 400)), new Date()]);
+  });
+}
+
+/** The host removes a task (done, or no longer needed), with its helpers. */
+function removeTask(key, taskId) {
+  return locked_(key, () => {
+    host_(key);
+    const rows = [...rows_('helpers').filter(h => String(h.taskId) === String(taskId)).map(h => ['helpers', h]),
+      ...rows_('tasks').filter(t => String(t.id) === String(taskId)).map(t => ['tasks', t])];
+    rows.sort((a, b) => b[1]._row - a[1]._row).forEach(([tab, r]) => sheet_(tab).deleteRow(r._row));
+  });
+}
+
+/**
+ * "I'll help", tapped again to take it back. Each new helper emails the host with their name and
+ * address; the email goes first, so a failed one leaves no helper the host does not know about.
+ */
+function helpTask(key, taskId) {
+  return locked_(key, () => {
+    const who = me_(key);
+    const task = rows_('tasks').find(t => String(t.id) === String(taskId));
+    if (!task) throw new Error('That task no longer exists.');
+    const mine = rows_('helpers').find(h => String(h.taskId) === String(taskId) && key_(h.name) === key_(who));
+    if (mine) { sheet_('helpers').deleteRow(mine._row); return; }
+    mailTo_([Session.getEffectiveUser().getEmail()], who + ' will help with "' + task.title + '"',
+      who + ' <' + emailOf_(who) + '> will help with "' + task.title + '".\n\n' + ScriptApp.getService().getUrl() + '\n');
+    sheet_('helpers').appendRow([String(taskId), safe_(who), new Date()]);
+  });
+}
+
+const isHost_ = email => !!email && key_(email) === key_(Session.getEffectiveUser().getEmail());
+
+function host_(key) {
+  me_(key);
+  if (!isHost_(keyEmail_(key))) throw new Error('Only the host can do that.');
 }
 
 // ---------- sessions (organisers only) ----------
