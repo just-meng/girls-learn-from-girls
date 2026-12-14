@@ -7,6 +7,7 @@ A safe space where female, trans, inter and non-binary scientists learn and grow
 - Members add skills they want to learn or can teach, and volunteer to organise sessions. With 1 teacher and 3 learners a skill is ready for a live session and hops. Organisers publish the date and Zoom link; after the date the skill is archived.
 - The admin posts tasks they need help with.
 - Anyone with the link sees the skills; only members see names, Zoom links and tasks.
+- It is community-driven: no one person decides or does everything. Members take part as much as suits them, up to helping with the code or taking over as admin. The page links to a **code of conduct**, which people agree to when registering, and to **how to take part**.
 
 ## Registration
 
