@@ -3,8 +3,13 @@
  *
  * Data lives in the Google Sheet this script is attached to, in these tabs
  * (created automatically on first use):
+ *   allowed : email | note | added   (the invite list, kept by hand: only these addresses can sign in)
+ *   logins  : token | email | created   (one-time sign-in links, emailed; each works once, for LINK_MINUTES)
+ *   keys    : key | email | created   (one per signed-in browser. Every call sends its key and the server
+ *             finds the person from it, never from a name the page sends. Delete a row to sign that
+ *             browser out; taking an address off the allowed tab signs it out everywhere)
  *   people : name | email | joined | ready | published | mine   (name and email are both unique; people
- *            sign in with their email, the page shows the name. ready/published/mine = which emails
+ *            sign in with a link emailed to them, the page shows the name. ready/published/mine = which emails
  *            they want, see wants_; blank = the defaults, for people who joined before the choice existed)
  *   skills : id | title | description | categoryId | addedBy | added
  *   links  : skillId | name | role | added  (role = "teach", "learn" or "organize")
@@ -32,6 +37,9 @@ const SHEETS = {
   notified: ['skillId', 'sent'],
   sessions: ['skillId', 'checks', 'when', 'zoom', 'published', 'host'],
   history: ['skillId', 'when', 'taught', 'organised', 'learned'],
+  allowed: ['email', 'note', 'added'],
+  logins: ['token', 'email', 'created'],
+  keys: ['key', 'email', 'created'],
 };
 const ROLES = ['teach', 'learn', 'organize'];
 // A skill is ripe, ready for a session, with this many teachers and learners. Only then can
@@ -48,6 +56,8 @@ const DEFAULT_CATEGORIES = ['Methods & stats', 'Coding', 'Tools', 'Career', 'Com
 const MAX_CATEGORIES = 8;
 // Which emails someone gets unless they choose otherwise (see wants_).
 const PREF_DEFAULTS = { ready: true, published: true, mine: false };
+// How long an emailed sign-in link works.
+const LINK_MINUTES = 30;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -57,14 +67,27 @@ function doGet() {
 
 // ---------- reads ----------
 
-/** Whole board as a JSON string: ripe rule, categories, names, skills, links, sessions, history. Never emails. */
-function getState() {
+// rules the page needs too, so they live in one place
+const rules_ = () => ({ ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIES, prefDefaults: PREF_DEFAULTS });
+
+/**
+ * The board as a JSON string: ripe rule, categories, names, skills, links, sessions, history. Anyone with
+ * the page can see it; every action needs a key (see me_). Also says who is asking: access 'in' with me
+ * (their name), 'join' (signed in, no name yet) or 'out'. Never emails.
+ */
+function getState(key) {
+  const email = keyEmail_(key), p = email ? byEmail_(email) : null;
+  return '{"access":"' + (p ? 'in' : email ? 'join' : 'out') + '","me":' + JSON.stringify(p ? String(p.name) : '')
+    + ',' + board_().slice(1);
+}
+
+/** The whole board, cached for a minute. */
+function board_() {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('state');
   if (hit) return hit;
   const state = JSON.stringify({
-    // rules the page needs too, so they live in one place
-    ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIES, prefDefaults: PREF_DEFAULTS,
+    ...rules_(),
     categories: categories_(),
     people: rows_('people').map(p => String(p.name)),
     skills: rows_('skills').map(s => ({
@@ -84,32 +107,73 @@ function getState() {
   return state;
 }
 
-/** Sign in: the name that goes with this email, if it has joined. */
-function signIn(email) {
-  const p = byEmail_(email);
-  return { exists: !!p, name: p ? String(p.name) : '' };
+// ---------- signing in: an emailed link, no passwords ----------
+
+/**
+ * Step 1: email a one-time sign-in link, if the address is on the allowed tab. The answer is the same
+ * either way, so the page never reveals who is on the list. At most one link per address per minute.
+ */
+function requestLink(email) {
+  email = clean_(email).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That email looks incomplete.');
+  const cache = CacheService.getScriptCache();
+  if (!allowed_(email) || cache.get('link:' + email)) return true;
+  const token = secret_();
+  withLock_(() => {
+    // one live link per address; expired ones are tidied away
+    const old = rows_('logins').filter(r => expired_(r) || key_(r.email) === email);
+    old.map(r => r._row).sort((a, b) => b - a).forEach(r => sheet_('logins').deleteRow(r));
+    sheet_('logins').appendRow(["'" + token, email, new Date()]);
+  });
+  mailTo_([email], 'Your sign-in link for girls* learn from girls*',
+    'Open this link to sign in:\n' + ScriptApp.getService().getUrl() + '?login=' + token + '\n\n'
+      + 'It works once, within ' + LINK_MINUTES + ' minutes, and signs in the browser you open it in. '
+      + 'If you did not ask for it, you can ignore this email.\n');
+  cache.put('link:' + email, '1', 60);
+  return true;
+}
+
+/** Step 2: the page was opened from the link. Trade the token for a key that this browser keeps. */
+function redeem(token) {
+  return withLock_(() => {
+    const row = rows_('logins').find(r => String(r.token) === String(token));
+    if (row) sheet_('logins').deleteRow(row._row);   // works once
+    if (!row || expired_(row) || !allowed_(row.email)) throw new Error('This sign-in link has expired or was already used. Ask for a new one.');
+    const key = secret_();
+    sheet_('keys').appendRow(["'" + key, String(row.email), new Date()]);
+    return { key };
+  });
+}
+
+/** Sign this browser out: its key stops working. */
+function signOut(key) {
+  withLock_(() => {
+    const row = key && rows_('keys').find(r => String(r.key) === String(key));
+    if (row) sheet_('keys').deleteRow(row._row);
+  });
+  return true;
 }
 
 /** Someone's email choices (true/false each), for the page to show and change. */
-function prefs(name) {
-  const p = findPerson_(name);
-  if (!p) throw new Error('Please tell us who you are first.');
+function prefs(key) {
+  const p = byEmail_(keyEmail_(key));
+  if (!p) throw new Error('Please sign in first.');
   return { ready: wants_(p, 'ready'), published: wants_(p, 'published'), mine: wants_(p, 'mine') };
 }
 
 // ---------- writes (all serialised with a lock) ----------
 
 /**
- * First visit: an email to sign in with, a unique name to show, and which emails to get. Left out,
- * the choices are PREF_DEFAULTS.
+ * First visit, after the sign-in link: a unique name to show, and which emails to get. The email is the
+ * one the link went to. Left out, the choices are PREF_DEFAULTS.
  */
-function join(name, email, ready, published, mine) {
-  return locked_(() => {
+function join(key, name, ready, published, mine) {
+  return locked_(key, () => {
     name = clean_(name);
-    email = clean_(email).toLowerCase();
+    const email = keyEmail_(key);
+    if (!email) throw new Error('Please sign in again.');
     if (name.length < 2 || name.length > 40) throw new Error('Name: 2–40 characters, please.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That email looks incomplete.');
-    if (byEmail_(email)) throw new Error('That email has already joined. Sign in with it instead.');
+    if (byEmail_(email)) throw new Error('You have already joined.');
     if (findPerson_(name)) throw new Error('"' + name + '" is taken — add an initial or surname.');
     const pick = (v, k) => v === undefined ? PREF_DEFAULTS[k] : !!v;
     sheet_('people').appendRow([safe_(name), safe_(email), new Date(), pick(ready, 'ready'), pick(published, 'published'), pick(mine, 'mine')]);
@@ -117,19 +181,19 @@ function join(name, email, ready, published, mine) {
 }
 
 /** Change which emails someone gets. */
-function setPrefs(name, ready, published, mine) {
-  return locked_(() => {
-    const p = findPerson_(name);
-    if (!p) throw new Error('Please tell us who you are first.');
+function setPrefs(key, ready, published, mine) {
+  return locked_(key, () => {
+    const p = byEmail_(keyEmail_(key));
+    if (!p) throw new Error('Please sign in first.');
     const col = SHEETS.people.indexOf('ready') + 1;
     sheet_('people').getRange(p._row, col, 1, 3).setValues([[!!ready, !!published, !!mine]]);
   });
 }
 
 /** Add a skill (or join the existing one with the same name, keeping its category) as teacher or learner. */
-function addSkill(name, title, description, role, categoryId) {
-  return locked_(() => {
-    const who = person_(name);
+function addSkill(key, title, description, role, categoryId) {
+  return locked_(key, () => {
+    const who = me_(key);
     role = role_(role);
     if (role === 'organize') throw new Error('Only a skill that is ready for a session can be organised.');
     title = clean_(title);
@@ -148,9 +212,9 @@ function addSkill(name, title, description, role, categoryId) {
 }
 
 /** Add a new category (no-op if one with that name exists, in any spelling). */
-function addCategory(name, category) {
-  return locked_(() => {
-    const who = person_(name);
+function addCategory(key, category) {
+  return locked_(key, () => {
+    const who = me_(key);
     category = clean_(category);
     if (!category || category.length > 20) throw new Error('Category: up to 20 characters, please.');
     const all = categories_();
@@ -165,9 +229,9 @@ function addCategory(name, category) {
 }
 
 /** One tap: I want to learn / I can teach this — on or off. */
-function toggle(name, skillId, role) {
-  return locked_(() => {
-    const who = person_(name);
+function toggle(key, skillId, role) {
+  return locked_(key, () => {
+    const who = me_(key);
     role = role_(role);
     if (!rows_('skills').some(s => String(s.id) === String(skillId))) throw new Error('That skill no longer exists.');
     if (past_(skillId)) throw new Error('That session is over. Reactivate it to start a new round.');
@@ -184,9 +248,9 @@ function toggle(name, skillId, role) {
 }
 
 /** Remove a skill you added — only while nobody else has joined it. */
-function removeSkill(name, skillId) {
-  return locked_(() => {
-    const who = person_(name);
+function removeSkill(key, skillId) {
+  return locked_(key, () => {
+    const who = me_(key);
     const skill = rows_('skills').find(s => String(s.id) === String(skillId));
     if (!skill) return;
     if (key_(skill.addedBy) !== key_(who)) throw new Error('Only the person who added it can remove it.');
@@ -201,9 +265,9 @@ function removeSkill(name, skillId) {
 // ---------- sessions (organisers only) ----------
 
 /** Tick or untick one checklist item. */
-function check(name, skillId, item, on) {
-  return locked_(() => {
-    organiser_(name, skillId);
+function check(key, skillId, item, on) {
+  return locked_(key, () => {
+    organiser_(key, skillId);
     if (CHECKS.indexOf(item) < 0) throw new Error('Unknown checklist item.');
     const s = currentSession_(skillId);
     s.checks = CHECKS.filter(c => c === item ? !!on : s.checks.indexOf(c) >= 0);
@@ -216,9 +280,9 @@ function check(name, skillId, item, on) {
  * Every publish emails everyone who signed up (an update too, so a changed time reaches people). If
  * the email cannot go out, nothing is published: the organisers see the error and can try again.
  */
-function publish(name, skillId, when, host, zoom) {
-  return locked_(() => {
-    organiser_(name, skillId);
+function publish(key, skillId, when, host, zoom) {
+  return locked_(key, () => {
+    organiser_(key, skillId);
     const s = currentSession_(skillId);
     if (CHECKS.some(c => s.checks.indexOf(c) < 0)) throw new Error('Tick off the checklist first.');
     const t = new Date(when);
@@ -245,9 +309,9 @@ function publish(name, skillId, when, host, zoom) {
  * The held session is kept as a line in the history tab. Reactivating means signing up to learn or to
  * teach, so a new round never starts empty.
  */
-function reactivate(name, skillId, role) {
-  return locked_(() => {
-    const who = person_(name);
+function reactivate(key, skillId, role) {
+  return locked_(key, () => {
+    const who = me_(key);
     if (role !== 'teach' && role !== 'learn') throw new Error('Choose whether you want to learn or can teach.');
     if (!past_(skillId)) throw new Error('Only a past session can be reactivated.');
     const links = rows_('links').filter(l => String(l.skillId) === String(skillId));
@@ -269,8 +333,8 @@ function past_(skillId) {
   return s.published && new Date(s.when) <= new Date();
 }
 
-function organiser_(name, skillId) {
-  const who = person_(name);
+function organiser_(key, skillId) {
+  const who = me_(key);
   const is = rows_('links').some(l =>
     String(l.skillId) === String(skillId) && key_(l.name) === key_(who) && l.role === 'organize');
   if (!is) throw new Error('Only the organisers of this session can do that.');
@@ -389,7 +453,9 @@ function mailTo_(emails, subject, body) {
  */
 function subscribers_(kind, skillId) {
   const involved = rows_('links').filter(l => String(l.skillId) === String(skillId)).map(l => key_(l.name));
+  const invited = rows_('allowed').map(a => key_(a.email));   // taken off the list: no more emails
   return rows_('people')
+    .filter(p => invited.indexOf(key_(p.email)) >= 0)
     .filter(p => wants_(p, kind) && (!wants_(p, 'mine') || involved.indexOf(key_(p.name)) >= 0))
     .map(p => String(p.email)).filter(Boolean);
 }
@@ -417,18 +483,24 @@ function mailAll_(emails, subject, body) {
 
 const names_ = s => String(s || '').split('\n').map(n => n.trim()).filter(Boolean);
 
-/** Run a write under a lock, then return the fresh board. */
-function locked_(fn) {
+/** Run fn under the script lock and return its result. */
+function withLock_(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    fn();
+    const r = fn();
     SpreadsheetApp.flush();
     CacheService.getScriptCache().remove('state');
+    return r;
   } finally {
     lock.releaseLock();
   }
-  return getState();
+}
+
+/** Run a write under a lock, then return the fresh board as this key sees it. */
+function locked_(key, fn) {
+  withLock_(fn);
+  return getState(key);
 }
 
 function sheet_(name) {
@@ -470,10 +542,25 @@ function findPerson_(name) {
   return rows_('people').find(p => key_(p.name) === key_(name));
 }
 
-const byEmail_ = email => rows_('people').find(p => key_(p.email) === key_(email));
+const byEmail_ = email => email ? rows_('people').find(p => key_(p.email) === key_(email)) : undefined;
 
-function person_(name) {
-  const p = findPerson_(name);
+const allowed_ = email => rows_('allowed').some(a => key_(a.email) === key_(email));
+const expired_ = r => Date.now() - new Date(r.created).getTime() > LINK_MINUTES * 60000;
+/** A long random secret, for sign-in links and keys. */
+const secret_ = () => (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+
+/** The email a browser's key belongs to, while that address is on the allowed tab; else ''. */
+function keyEmail_(key) {
+  if (!key) return '';
+  const k = rows_('keys').find(r => String(r.key) === String(key));
+  return k && allowed_(k.email) ? String(k.email) : '';
+}
+
+/** The name of the person this key belongs to. Every write starts here: the page never says who it is. */
+function me_(key) {
+  const email = keyEmail_(key);
+  if (!email) throw new Error('Please sign in again.');
+  const p = byEmail_(email);
   if (!p) throw new Error('Please tell us who you are first.');
   return String(p.name);
 }

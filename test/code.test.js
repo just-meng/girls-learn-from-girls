@@ -17,6 +17,23 @@ function server() {
   return { ctx, gas };
 }
 
+// The emails the board sends, without sign-in links (those are covered by their own test).
+const board = gas => gas.mail.sent.filter(m => !/\?login=/.test(m.body));
+
+/**
+ * Sign in the way a person does: the address is on the invite list, a link is requested and opened,
+ * and the key it gives is what every later call carries. Returns the key.
+ */
+function signIn(ctx, gas, email) {
+  const e = String(email).trim().toLowerCase();
+  if (!(gas.book.allowed && gas.book.allowed.rows.some(r => r[0] === e))) ctx.sheet_('allowed').appendRow([e, 'test', new Date()]);
+  gas.CacheService.getScriptCache().remove('link:' + e);   // as if a minute had passed since the last link
+  const n = gas.mail.sent.length;
+  ctx.requestLink(email);
+  const m = gas.mail.sent.slice(n).find(x => /\?login=/.test(x.body));
+  return ctx.redeem(/\?login=(\w+)/.exec(m.body)[1]).key;
+}
+
 // people | "title (category)" | "title:name:role" links | categories, mails, lastMail, sessions, history (compared only when a case lists them)
 function summary(ctx, gas) {
   const s = JSON.parse(ctx.getState());
@@ -27,8 +44,8 @@ function summary(ctx, gas) {
     skills: s.skills.map(k => `${k.title} (${cat(k.categoryId)})`),
     links: s.links.map(l => `${title(l.skillId)}:${l.name}:${l.role}`),
     categories: s.categories.map(c => `${c.id}:${c.name}`),
-    mails: gas.mail.sent.map(m => `${m.subject} -> ${m.to}` + (m.bcc ? ` | ${m.bcc}` : '')),
-    lastMail: (gas.mail.sent.at(-1) || {}).body,
+    mails: board(gas).map(m => `${m.subject} -> ${m.to}` + (m.bcc ? ` | ${m.bcc}` : '')),
+    lastMail: (board(gas).at(-1) || {}).body,
     sessions: s.sessions.map(x => `${title(x.skillId)}:${x.checks.join(',')}:${x.when}:${x.host}:${x.zoom}:${x.published ? 'published' : 'draft'}`),
     history: s.history.map(h => `${title(h.skillId)}:${h.when} taught ${h.taught} organised ${h.organised} learned ${h.learned}`),
   };
@@ -51,7 +68,7 @@ const CASES = [
   { name: 'same name differently cased is taken', steps: [anna, ['join', '  anna ', 'other@x.org']], error: /taken/ },
   { name: 'bad email refused', steps: [['join', 'Anna', 'anna@']], error: /email/ },
   { name: 'an email joins only once (any case)', steps: [anna, ['join', 'Anni', ' ANNA@x.org']], error: /already joined/ },
-  { name: 'unknown person cannot act', steps: [['addSkill', 'Ghost', 'Python', '', 'learn', 'c2']], error: /who you are/ },
+  { name: 'unknown person cannot act', steps: [['addSkill', 'Ghost', 'Python', '', 'learn', 'c2']], error: /sign in/ },
 
   // skills: one per title; links are idempotent
   { name: 'adding an existing title (any case) joins it',
@@ -133,7 +150,8 @@ const CASES = [
         'Contacts for "R" -> eli@x.org',
         'Invitation: "R" on 2099-01-02T10:00 -> organiser@x.org | anna@x.org,chiara@x.org,dana@x.org,eli@x.org'] } },   // not Bea (off)
   { name: 'people from before the email choice get both emails, and can change it',
-    steps: [['sheetInit', 'people', [['name', 'email', 'joined'], ['Eli', 'eli@x.org', '2026-01-01']]], ...people.slice(0, 4),
+    steps: [['sheetInit', 'people', [['name', 'email', 'joined'], ['Eli', 'eli@x.org', '2026-01-01']]],
+      ['sheetInit', 'allowed', [['email', 'note', 'added'], ['eli@x.org', 'retreat', '2026-01-01']]], ...people.slice(0, 4),
       ...ripeR.slice(people.length), ['setPrefs', 'Eli', false, false, false], ['toggle', 'Anna', '00000001', 'organize'],
       ...['date', 'format', 'zoom'].map(i => ['check', 'Anna', '00000001', i, true]), ['publish', 'Anna', '00000001', '2099-01-02T10:00:00.000Z', 'Anna', 'https://zoom.us/j/1']],
     expect: { people: ['Eli', 'Anna', 'Bea', 'Chiara', 'Dana'], skills: [R], links: [...rLinks, 'R:Anna:organize'],
@@ -213,21 +231,44 @@ for (const c of CASES) {
     const { ctx, gas } = server();
     const steps = c.steps.slice();
     const last = c.error ? steps.pop() : null;
+    // Steps name people; the server wants their keys. A name with no key yet signs in with the email
+    // the people tab has for it (a person from an older version); an unknown name gets no key.
+    const keys = {};
+    const keyOf = name => {
+      const k = String(name).trim().toLowerCase();
+      if (!keys[k]) {
+        const row = gas.book.people && gas.book.people.rows.slice(1).find(r => String(r[0]).toLowerCase() === k);
+        keys[k] = row ? signIn(ctx, gas, row[1]) : '';
+      }
+      return keys[k];
+    };
+    // '0000000n' in a step means the n-th skill added (ids are UUIDs, shared with sign-in secrets)
+    const sid = a => typeof a === 'string' && /^0{7}\d$/.test(a) && gas.book.skills ? String(gas.book.skills.rows[Number(a)][0]) : a;
+    const call = (fn, ...raw) => {
+      const args = raw.map(sid);
+      if (fn === 'join') {                                     // ['join', name, email, ...email choices]
+        const [name, email, ...prefs] = args, key = signIn(ctx, gas, email);
+        const r = ctx.join(key, name, ...prefs);
+        keys[String(name).trim().toLowerCase()] = key;
+        return r;
+      }
+      return ctx[fn](keyOf(args[0]), ...args.slice(1));
+    };
     for (const [fn, ...args] of steps) {
       if (fn === 'sheetInit') { gas.SpreadsheetApp.getActiveSpreadsheet().insertSheet(args[0]).rows.push(...args[1]); continue; }   // a tab from an older version
       if (fn === 'sheetEdit' || fn === 'sheetDelete') {        // the organiser editing the sheet by hand
-        const [tab, id, col, value] = args, rows = gas.book[tab].rows;
+        const [tab, id, col, value] = args.map(sid), rows = gas.book[tab].rows;
         const i = rows.findIndex(r => r[0] === id);
         if (fn === 'sheetEdit') rows[i][rows[0].indexOf(col)] = value; else rows.splice(i, 1);
         gas.CacheService.getScriptCache().remove('state');     // like the 60 s cache expiring
       } else if (fn === 'quota') gas.mail.quota = args[0];
       else if (fn === 'try') {                                  // a call that fails; the case checks what it left behind
-        try { ctx[args[0]](...args.slice(1)); } catch (e) { /* expected */ }
+        try { call(...args); } catch (e) { /* expected */ }
         gas.CacheService.getScriptCache().remove('state');     // a failed write keeps the cache; look at the sheet itself
       }
-      else ctx[fn](...args);
+      else call(fn, ...args);
     }
-    if (c.error) assert.throws(() => ctx[last[0]](...last.slice(1)), c.error);
+    if (c.error) assert.throws(() => call(...last), c.error);
     else {
       const got = summary(ctx, gas);
       for (const k of ['categories', 'mails', 'lastMail', 'sessions', 'history']) if (!c.expect[k]) delete got[k];
@@ -236,17 +277,55 @@ for (const c of CASES) {
   });
 }
 
-test('sign in by email, any case and spacing', () => {
-  const { ctx } = server();
-  ctx.join('Anna', 'anna@x.org');
-  for (const [email, want] of [[' ANNA@x.org', { exists: true, name: 'Anna' }], ['bea@x.org', { exists: false, name: '' }]]) {
-    assert.deepStrictEqual({ ...ctx.signIn(email) }, want);
-  }
-});
+// Signing in: invite list, emailed one-time link, then a key per browser. Each row runs on a fresh sheet
+// where anna@x.org is invited and has joined as Anna; it returns what the row checks.
+const links = gas => gas.mail.sent.filter(m => /\?login=/.test(m.body));
+const tokenOf = m => /\?login=(\w+)/.exec(m.body)[1];
+const SIGN_IN = [
+  ['only invited addresses get a link, and the answer is the same either way', (ctx, gas) => {
+    const n = links(gas).length;
+    return [ctx.requestLink('stranger@x.org'), ctx.requestLink('anna@x.org'), links(gas).slice(n).map(m => m.to)];
+  }, [true, true, []]],   // anna got one a moment ago: one link per address per minute
+  ['a minute later, case and spaces do not matter', (ctx, gas) => {
+    gas.CacheService.getScriptCache().remove('link:anna@x.org');
+    const n = links(gas).length; ctx.requestLink('  ANNA@x.org '); return links(gas).slice(n).map(m => m.to);
+  }, ['anna@x.org']],
+  ['a link works once', (ctx, gas) => {
+    gas.CacheService.getScriptCache().remove('link:anna@x.org'); ctx.requestLink('anna@x.org');
+    const t = tokenOf(links(gas).at(-1)); ctx.redeem(t);
+    try { ctx.redeem(t); return 'worked twice'; } catch (e) { return e.message; }
+  }, 'This sign-in link has expired or was already used. Ask for a new one.'],
+  ['a link expires', (ctx, gas) => {
+    gas.CacheService.getScriptCache().remove('link:anna@x.org'); ctx.requestLink('anna@x.org');
+    gas.book.logins.rows.at(-1)[2] = new Date(Date.now() - 31 * 60000);
+    try { ctx.redeem(tokenOf(links(gas).at(-1))); return 'worked'; } catch (e) { return e.message; }
+  }, 'This sign-in link has expired or was already used. Ask for a new one.'],
+  ['the key says who is asking: in, join (invited, no name yet) or out', (ctx, gas, anna) => {
+    const bea = signIn(ctx, gas, 'bea@x.org');
+    return [anna, bea, '', 'made-up'].map(k => { const x = JSON.parse(ctx.getState(k)); return x.access + ':' + x.me; });
+  }, ['in:Anna', 'join:', 'out:', 'out:']],
+  ['signing out ends the key', (ctx, gas, anna) => {
+    ctx.signOut(anna); return JSON.parse(ctx.getState(anna)).access;
+  }, 'out'],
+  ['taking an address off the invite list ends its keys and actions', (ctx, gas, anna) => {
+    gas.book.allowed.rows.splice(1, 1);
+    try { ctx.addSkill(anna, 'R', '', 'learn', 'c2'); return 'acted'; } catch (e) { return JSON.parse(ctx.getState(anna)).access + ' / ' + e.message; }
+  }, 'out / Please sign in again.'],
+  ['no key, no action', (ctx) => {
+    try { ctx.toggle('', 'x', 'learn'); return 'acted'; } catch (e) { return e.message; }
+  }, 'Please sign in again.'],
+];
+for (const [name, run, want] of SIGN_IN) {
+  test('sign-in: ' + name, () => {
+    const { ctx, gas } = server();
+    const anna = signIn(ctx, gas, 'anna@x.org'); ctx.join(anna, 'Anna');
+    assert.deepStrictEqual(run(ctx, gas, anna), want);
+  });
+}
 
 test('emails never reach the page', () => {
   const { ctx, gas } = server();
-  ctx.join('Anna', 'anna@x.org');
-  assert.ok(!ctx.getState().includes('anna@x.org'));
+  const key = signIn(ctx, gas, 'anna@x.org'); ctx.join(key, 'Anna');
+  assert.ok(!ctx.getState(key).includes('anna@x.org') && !ctx.getState('').includes('anna@x.org'));
   assert.strictEqual(gas.book.people.rows[1][1], 'anna@x.org'); // but they are in the sheet
 });

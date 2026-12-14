@@ -10,7 +10,20 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const artifact = process.argv.includes('--artifact');
 
 const demo = process.argv.includes('--demo') ? `
-['Anna','Bea','Chiara','Dana','Eli','Fatma','Gina'].forEach(n => join(n, n.toLowerCase()+'@example.org'));
+// Invite list, then sign the example people in the way the page does (link → key → name).
+const EXAMPLE = ['anna','bea','chiara','dana','eli','fatma','gina','new'].map(n => n + '@example.org');
+EXAMPLE.forEach(e => sheet_('allowed').appendRow([e, 'example', new Date()]));
+const K = {};
+['Anna','Bea','Chiara','Dana','Eli','Fatma','Gina'].forEach(n => {
+  requestLink(n.toLowerCase() + '@example.org');
+  K[n] = redeem(/\\?login=(\\w+)/.exec(mail.sent[mail.sent.length - 1].body)[1]).key;
+  join(K[n], n);
+});
+const real = { getState, addSkill, toggle, addCategory, check, publish };
+{ // the seed below names people; Code.gs wants their keys
+const getState = () => real.getState(K.Anna), addSkill = (n, ...a) => real.addSkill(K[n], ...a),
+  toggle = (n, ...a) => real.toggle(K[n], ...a), addCategory = (n, ...a) => real.addCategory(K[n], ...a),
+  check = (n, ...a) => real.check(K[n], ...a), publish = (n, ...a) => real.publish(K[n], ...a);
 const CAT = { 'Zotero': 'Tools', 'Notion': 'Tools', 'fMRI preprocessing': 'Methods & stats', 'Mixed models in R': 'Methods & stats',
   'Python for beginners': 'Coding', 'R': 'Coding', 'Negotiating a postdoc offer': 'Career', 'Poster design': 'Communication' };
 const catId = n => JSON.parse(getState()).categories.find(c => c.name === n).id;
@@ -39,6 +52,24 @@ book.sessions.rows.find(r => r[0] === id('Desk yoga'))[2] = new Date(Date.now() 
 // Poster design ran once before and was reactivated: its earlier round is a history line.
 sheet_('history').appendRow([id('Poster design'), "'" + new Date(Date.now() - 60 * 864e5).toISOString(), 'Dana', 'Gina', 'Anna\\nBea\\nFatma']);
 CacheService.getScriptCache().remove('state');
+}
+// Ready for a visit: forget the seed's one-link-a-minute marks, start the mail log empty.
+EXAMPLE.forEach(e => CacheService.getScriptCache().remove('link:' + e));
+mail.sent.length = 0; mail.quota = 100;
+// Preview only: there is no real email here, so the newest sign-in email shows as a box you can open.
+{ const send = MailApp.sendEmail;
+  MailApp.sendEmail = m => {
+    send(m);
+    const t = /\\?login=(\\w+)/.exec(m.body); if (!t) return;
+    document.querySelectorAll('.inbox').forEach(e => e.remove());
+    const box = document.createElement('div'); box.className = 'inbox';
+    box.textContent = '📬 Preview inbox: sign-in email to ' + m.to;
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Open the link';
+    b.onclick = () => { box.remove(); location.hash = 'login=' + t[1]; };
+    box.appendChild(b);
+    (document.querySelector('dialog[open]') || document.body).appendChild(box);
+  };
+}
 ` : '';
 
 const shim = `
@@ -51,11 +82,16 @@ window.google = { script: { get run() {
     return (...a) => setTimeout(() => { let r; try { r = JSON.parse(JSON.stringify(window[k](...a))); } catch (e) { return fail(e); } ok(r); }, 250);
   } });
   return p;
-} } };`;
+},
+  // the page's address: in Apps Script the link's ?login=…; here #login=…, set by the preview inbox
+  url: { getLocation: cb => setTimeout(() => cb({ parameter: Object.fromEntries(new URLSearchParams(location.hash.slice(1))) }), 0) },
+  history: { replace: () => window.history.replaceState(null, '', location.pathname + location.search) },
+} };`;
 
 // One quiet line so viewers know the data is made up.
-const noteHtml = `<p class="proto">Example data · resets on reload${demo ? ' · sign in as e.g. bea@example.org (organiser)' : ''}</p>`;
-const noteCss = `<style>.proto{max-width:1100px;margin:10px auto 0;text-align:center;font-size:13px;color:var(--mut)}</style>`;
+const noteHtml = `<p class="proto">Example data · resets on reload${demo ? ' · sign in as bea@example.org (organiser), or new@example.org to join · the sign-in email shows up in a box at the bottom left' : ''}</p>`;
+const noteCss = `<style>.proto{max-width:1100px;margin:10px auto 0;text-align:center;font-size:13px;color:var(--mut)}
+.inbox{position:fixed;left:16px;bottom:16px;z-index:30;max-width:300px;display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--hair);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.2)}</style>`;
 
 const mock = `<script>${read('test/gas-mock.js')}</script>
 <script>${read('Code.gs')}</script>

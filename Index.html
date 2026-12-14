@@ -198,14 +198,20 @@ textarea{min-height:80px;resize:vertical}
   <button type="button" class="x" data-close aria-label="Close">×</button>
   <form id="fSignIn" class="dlg" style="padding:0">
     <h2>Sign in</h2>
-    <p class="small">For women, trans, inter and non-binary people. Welcome!</p>
+    <p class="small">For women, trans, inter and non-binary people. Welcome! Anyone can look; to take part, sign in with the address you were invited with. We'll email you a link, no password needed.</p>
     <input id="whoEmail" name="email" type="email" required placeholder="Your email" aria-label="Your email" autocomplete="email">
     <p class="err" id="signErr" hidden></p>
     <button class="btn">Continue</button>
   </form>
+  <div id="fSent" class="dlg" style="padding:0" hidden>
+    <h2>Check your email</h2>
+    <p>If <b id="sentTo"></b> is on the invite list, a sign-in link is on its way. It works once, within 30 minutes, in the browser you open it in.</p>
+    <p class="small">Nothing after a few minutes? Check your spam folder and the address, or ask the organiser.</p>
+    <button type="button" class="lnk" id="tryAgain">Use another address</button>
+  </div>
   <form id="fJoin" class="dlg" style="padding:0" hidden>
     <h2>Welcome! You're new here.</h2>
-    <label class="field">Your name, as others see it<input id="whoName" name="name" required maxlength="40" autocomplete="given-name"></label>
+    <label class="field">Your name, as others see it (a nickname is fine)<input id="whoName" name="name" required maxlength="40" autocomplete="given-name"></label>
     <fieldset class="prefs" data-prefs></fieldset>
     <p class="small">Your email is never shown on the page. Organisers of sessions you join get it, to schedule with you.</p>
     <p class="err" id="joinErr" hidden></p>
@@ -238,8 +244,10 @@ let openId = null;     // skill shown in the dialog
 let pending = null;    // action waiting for identity
 let gen = 0, busy = 0; // guard: a slow poll must not undo a fresh write
 
-try { me = localStorage.getItem('skillx.name') || ''; } catch (e) {}
-const remember = n => { me = n; try { localStorage.setItem('skillx.name', n); } catch (e) {} };
+// The key from the sign-in link, kept in this browser. The server works out who I am from it.
+let myKey = '';
+try { myKey = localStorage.getItem('skillx.key') || ''; } catch (e) {}
+const setKey = k => { myKey = k; try { k ? localStorage.setItem('skillx.key', k) : localStorage.removeItem('skillx.key'); } catch (e) {} };
 
 const api = (fn, ...args) => new Promise((ok, fail) =>
   google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](...args));
@@ -251,17 +259,18 @@ const msg = e => (e && e.message ? e.message : String(e)).replace(/^Exception:\s
 // ---------- data ----------
 function setState(json) {
   S = JSON.parse(json);
-  if (me && !S.people.some(p => key(p) === key(me))) remember(''); // stored name was removed
+  me = S.me || '';
+  if (S.access === 'out' && myKey) setKey('');   // signed out on the server, or taken off the list
   render();
 }
 function refresh() {
   const g = gen;
-  return api('getState').then(j => { if (g === gen && !busy) setState(j); }).catch(() => {});
+  return api('getState', myKey).then(j => { if (g === gen && !busy) setState(j); }).catch(() => {});
 }
 function write(fn, args, optimistic) {
   gen++; busy++;
   if (optimistic) { optimistic(); render(); }
-  return api(fn, ...args)
+  return api(fn, myKey, ...args)
     .then(j => { busy--; setState(j); return true; })
     .catch(e => { busy--; toast(msg(e)); refresh(); return false; });
 }
@@ -539,7 +548,7 @@ function session(id) {   // the skill's session in S, created on first write
 $('#skillBody').addEventListener('change', e => {
   const k = e.target.dataset.check; if (!k) return;
   const id = openId, on = e.target.checked;
-  write('check', [me, id, k, on], () => {
+  write('check', [id, k, on], () => {
     const x = session(id);
     x.checks = S.checks.filter(c => c === k ? on : x.checks.includes(c));
   });
@@ -547,14 +556,14 @@ $('#skillBody').addEventListener('change', e => {
 function publishSession() {
   const id = openId, t = new Date($('#sWhen').value), host = $('#sHost').value.trim(), zoom = $('#sZoom').value.trim();
   if (isNaN(t)) { toast('Pick a date and time.'); return; }
-  write('publish', [me, id, t.toISOString(), host, zoom], () => Object.assign(session(id), { when: t.toISOString(), host, zoom, published: true }))
+  write('publish', [id, t.toISOString(), host, zoom], () => Object.assign(session(id), { when: t.toISOString(), host, zoom, published: true }))
     .then(ok => { if (ok) { draft = null; toast('📅 Published, and everyone has been emailed'); renderSkill(); } });
 }
 
 function toggleRole(id, role) {
   ensureMe(() => {
     const claiming = role === 'organize' && !S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me));
-    write('toggle', [me, id, role], () => {
+    write('toggle', [id, role], () => {
       const i = S.links.findIndex(l => l.skillId === id && l.role === role && key(l.name) === key(me));
       if (i >= 0) S.links.splice(i, 1); else signUp(id, role);
     }).then(ok => {   // only once the server has made her organiser: it refuses if the contacts email cannot go out
@@ -609,11 +618,11 @@ $('#fAdd').addEventListener('submit', e => {
     const existing = skills().find(s => key(s.title) === key(title));
     const id = existing ? existing.id : 'tmp-' + Date.now();
     const made = isNew
-      ? write('addCategory', [me, newName], () => { if (!S.categories.some(c => key(c.name) === key(newName))) S.categories.push({ id: 'tmp-cat', name: newName }); })
+      ? write('addCategory', [newName], () => { if (!S.categories.some(c => key(c.name) === key(newName))) S.categories.push({ id: 'tmp-cat', name: newName }); })
       : Promise.resolve(true);
     // a new category's id comes back from the server; look it up by name once it has answered
     const catId = () => isNew ? (S.categories.find(c => key(c.name) === key(newName)) || {}).id : picked ? picked.value : '';
-    made.then(ok => ok && write('addSkill', [me, title, desc, role, catId()], () => {
+    made.then(ok => ok && write('addSkill', [title, desc, role, catId()], () => {
       if (!existing) S.skills.push({ id, title, description: desc, categoryId: catId(), addedBy: me });
       signUp(id, role);
     }).then(ok => {
@@ -633,51 +642,67 @@ document.querySelectorAll('[data-prefs]').forEach(f => f.innerHTML = '<legend>Em
   + PREFS.map(([k, label]) => `<label><input type="checkbox" data-pref="${k}">${label}</label>`).join(''));
 const readPrefs = form => PREFS.map(([k]) => form.querySelector(`[data-pref="${k}"]`).checked);
 function whoStep(step) {
-  ['fSignIn', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).hidden = id !== step);
+  ['fSignIn', 'fSent', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).hidden = id !== step);
   $('#' + step).querySelectorAll('.err').forEach(e => e.hidden = true);
   if (step === 'fJoin') PREFS.forEach(([k]) => $(`#fJoin [data-pref="${k}"]`).checked = !!(S && S.prefDefaults[k]));
-  const f = { fSignIn: '#whoEmail', fJoin: '#whoName', fPrefs: '#fPrefs button' }[step]; $(f).focus();
+  const f = { fSignIn: '#whoEmail', fSent: '#tryAgain', fJoin: '#whoName', fPrefs: '#fPrefs button' }[step]; $(f).focus();
 }
 const fail = (id, err) => { $(id).textContent = msg(err); $(id).hidden = false; };
 function openWho() {
   ['fSignIn', 'fJoin', 'fPrefs'].forEach(id => $('#' + id).reset());
   if (!$('#dWho').open) $('#dWho').showModal();
-  if (!me) { whoStep('fSignIn'); return; }
+  if (!me) { whoStep(S && S.access === 'join' ? 'fJoin' : 'fSignIn'); return; }
   $('#prefName').textContent = me; whoStep('fPrefs');
-  api('prefs', me).then(p => PREFS.forEach(([k]) => $(`#fPrefs [data-pref="${k}"]`).checked = p[k])).catch(err => fail('#prefErr', err));
+  api('prefs', myKey).then(p => PREFS.forEach(([k]) => $(`#fPrefs [data-pref="${k}"]`).checked = p[k])).catch(err => fail('#prefErr', err));
 }
-let candidate = '';   // the email being signed in with
+// Signing in: the server emails a one-time link, only to invited addresses. Opening it gives this browser a key.
 $('#fSignIn').addEventListener('submit', e => {
   e.preventDefault();
   const btn = e.target.querySelector('button'); btn.disabled = true;
-  candidate = $('#whoEmail').value;
-  api('signIn', candidate).then(r => {
-    btn.disabled = false;
-    if (r.exists) { identified(r.name); toast('👋 Welcome back, ' + r.name); } else whoStep('fJoin');
+  const email = $('#whoEmail').value.trim();
+  api('requestLink', email).then(() => {
+    btn.disabled = false; $('#sentTo').textContent = email; whoStep('fSent');
   }).catch(err => { btn.disabled = false; fail('#signErr', err); });
 });
-function identified(name) {
+$('#tryAgain').addEventListener('click', () => whoStep('fSignIn'));
+let usedToken = '';
+function checkLogin() {
+  google.script.url.getLocation(loc => {
+    const t = loc.parameter && loc.parameter.login;
+    if (!t || t === usedToken) return;
+    usedToken = t;
+    try { google.script.history.replace(null, {}, ''); } catch (e) {}   // the link works once: drop it from the address
+    gen++;
+    api('redeem', t).then(r => { setKey(r.key); return api('getState', myKey); }).then(j => {
+      setState(j);
+      if (S.access === 'join') openWho();
+      else { identified(); toast('👋 Welcome, ' + me); }
+    }).catch(err => { if (me) toast(msg(err)); else { openWho(); fail('#signErr', err); } });
+  });
+}
+function identified() {
   const fn = pending; pending = null;   // grab before close(), whose handler clears it
-  remember(name); $('#dWho').close(); render();
+  $('#dWho').close(); render();
   fn && fn();
 }
 $('#fJoin').addEventListener('submit', e => {
   e.preventDefault();
   const btn = e.target.querySelector('button'); btn.disabled = true;
-  const name = $('#whoName').value.trim();
-  api('join', name, candidate, ...readPrefs($('#fJoin'))).then(j => {
-    btn.disabled = false; S = JSON.parse(j); identified(name);
+  api('join', myKey, $('#whoName').value.trim(), ...readPrefs($('#fJoin'))).then(j => {
+    btn.disabled = false; setState(j); identified();
   }).catch(err => { btn.disabled = false; fail('#joinErr', err); });
 });
 $('#fPrefs').addEventListener('submit', e => {
   e.preventDefault();
   const btn = e.target.querySelector('button'); btn.disabled = true;
-  api('setPrefs', me, ...readPrefs($('#fPrefs'))).then(() => { btn.disabled = false; $('#dWho').close(); toast('✓ Saved'); })
+  api('setPrefs', myKey, ...readPrefs($('#fPrefs'))).then(() => { btn.disabled = false; $('#dWho').close(); toast('✓ Saved'); })
     .catch(err => { btn.disabled = false; fail('#prefErr', err); });
 });
 $('#signOut').addEventListener('click', () => {
-  me = ''; try { localStorage.removeItem('skillx.name'); } catch (e) {}
-  render(); whoStep('fSignIn');
+  api('signOut', myKey).catch(() => {});
+  setKey(''); gen++;
+  setState(JSON.stringify({ ...S, access: 'out', me: '' }));
+  whoStep('fSignIn');
 });
 $('#dWho').addEventListener('close', () => { pending = null; });
 
@@ -687,21 +712,22 @@ document.addEventListener('click', e => {
   if (t.tagName === 'DIALOG') { t.close(); return; }                // backdrop
   if (t.closest('[data-close]')) { t.closest('dialog').close(); return; }
   const m = t.closest('[data-match]'); if (m) { $('#dAdd').close(); openSkill(m.dataset.match); return; }
-  if (t.closest('#addBtn')) { openAdd(); return; }
+  if (t.closest('#addBtn')) { ensureMe(openAdd); return; }
   const b = t.closest('#field .b'); if (b) { openSkill(b.dataset.id); return; }
   const r = t.closest('#skillBody [data-role]'); if (r) { toggleRole(openId, r.dataset.role); return; }
-  if (t.closest('#rmBtn')) { const id = openId; $('#dSkill').close(); write('removeSkill', [me, id], () => { S.skills = S.skills.filter(s => s.id !== id); S.links = S.links.filter(l => l.skillId !== id); }); return; }
+  if (t.closest('#rmBtn')) { const id = openId; $('#dSkill').close(); write('removeSkill', [id], () => { S.skills = S.skills.filter(s => s.id !== id); S.links = S.links.filter(l => l.skillId !== id); }); return; }
   if (t.closest('#meBtn')) { openWho(); return; }
   if (t.closest('#publishBtn')) { publishSession(); return; }
   const again = t.closest('[data-reactivate]');
-  if (again) { const id = openId, role = again.dataset.reactivate; ensureMe(() => write('reactivate', [me, id, role], () => {
+  if (again) { const id = openId, role = again.dataset.reactivate; ensureMe(() => write('reactivate', [id, role], () => {
     const s = skills().find(x => x.id === id);
     S.history = [...(S.history || []), { skillId: id, when: s.session.when, taught: s.teach, organised: s.organize, learned: s.learn }];
     S.sessions = S.sessions.filter(x => x.skillId !== id); S.links = S.links.filter(l => l.skillId !== id); signUp(id, role); })); return; }
 });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => S && renderField(), 150); });
 
-refresh();
+refresh(); checkLogin();
+addEventListener('hashchange', checkLogin);
 setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 30000);
 })();
 </script>

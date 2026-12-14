@@ -42,8 +42,9 @@ function makeGas() {
       flush() {},
     },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    CacheService: { getScriptCache: () => ({
-      get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k),
+    CacheService: { getScriptCache: () => ({   // entries expire, like the real cache's
+      get: k => { const e = cache.get(k); return e && (!e.until || e.until > Date.now()) ? e.v : null; },
+      put: (k, v, s) => cache.set(k, { v, until: s ? Date.now() + s * 1000 : 0 }), remove: k => cache.delete(k),
     }) },
     Utilities: { getUuid: () => String(++uuid).padStart(8, '0') + '-xxxx', formatDate: d => d.toISOString().slice(0, 16) },
     HtmlService: {},
