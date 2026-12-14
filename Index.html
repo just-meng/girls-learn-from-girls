@@ -259,8 +259,8 @@ textarea{min-height:80px;resize:vertical}
     <button type="button" class="lnk" id="tryAgain">Use another address</button>
   </div>
   <form id="fPending" class="dlg" style="padding:0" hidden>
-    <h2>Your address is confirmed</h2>
-    <p class="small">To take part, someone already on the board approves you. Whose email do you know?</p>
+    <h2>One more step</h2>
+    <p class="small">Thanks for registering! To take part, someone already on the board approves you. Whose email do you know?</p>
     <input id="askMember" type="email" placeholder="A member's email" aria-label="A member's email">
     <div class="prefs"><label><input type="checkbox" id="noOne">I don't know anyone yet</label></div>
     <textarea id="askIntro" rows="2" maxlength="300" placeholder="One line about yourself, for the admin" aria-label="One line about yourself" hidden></textarea>
@@ -513,7 +513,7 @@ function pop(id) {
 // ---------- render ----------
 function render() {
   // signing in is how organisers get their checklist; otherwise people are asked on their first action
-  $('#meBtn').textContent = me ? '👤 ' + me : ({ pending: '👤 Waiting for approval', join: '👤 Pick your name' })[S && S.access] || '👤 Sign in or register';
+  $('#meBtn').textContent = me ? '👤 ' + me : ({ pending: '👤 Waiting for approval', join: '👤 Register' })[S && S.access] || '👤 Sign in or register';
   $('#meBtn').title = me ? 'Your emails, or sign out' : 'Sign in or register';
   if (!S) return;
   renderLegend();
@@ -831,7 +831,9 @@ $('#fJoin').addEventListener('submit', e => {
   e.preventDefault();
   const btn = e.target.querySelector('button'); btn.disabled = true;
   api('join', myKey, $('#whoName').value.trim(), $('#agreeCoc').checked, ...readPrefs($('#fJoin'))).then(j => {
-    btn.disabled = false; setState(j); identified(); openInfo('dPart', true);   // a welcome: this board runs on its members
+    btn.disabled = false; setState(j);
+    if (S.access === 'pending') { whoStep('fPending'); return; }   // registered; not on the list, so someone approves them next
+    identified(); openInfo('dPart', true);   // a welcome: this board runs on its members
   }).catch(err => { btn.disabled = false; fail('#joinErr', err); });
 });
 $('#noOne').addEventListener('change', e => { $('#askIntro').hidden = !e.target.checked; $('#askMember').disabled = e.target.checked; });

@@ -97,8 +97,9 @@ const rules_ = () => ({ ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIE
  * (their name), 'join' (signed in, no name yet) or 'out'. Never emails.
  */
 function getState(key) {
-  const email = keyEmail_(key), ok = !!email && allowed_(email), p = ok ? byEmail_(email) : null;
-  const access = p ? 'in' : ok ? 'join' : email ? 'pending' : 'out';
+  // in: a member. join: verified, not registered yet. pending: registered, waiting for approval. out: no key.
+  const email = keyEmail_(key), ok = !!email && allowed_(email), reg = email ? byEmail_(email) : null, p = ok ? reg : null;
+  const access = !email ? 'out' : !reg ? 'join' : ok ? 'in' : 'pending';
   return '{"access":"' + access + '","admin":' + (ok && isAdmin_(email)) + ',"me":' + JSON.stringify(p ? String(p.name) : '')
     + ',' + (ok ? board_() : public_(board_())).slice(1);
 }
@@ -126,7 +127,7 @@ function board_() {
   const state = JSON.stringify({
     ...rules_(),
     categories: categories_(),
-    people: rows_('people').map(p => String(p.name)),
+    people: rows_('people').filter(p => allowed_(p.email)).map(p => String(p.name)),   // not those waiting for approval
     skills: rows_('skills').map(s => ({
       id: String(s.id), title: String(s.title),
       description: String(s.description), categoryId: String(s.categoryId || ''), addedBy: String(s.addedBy),
@@ -202,6 +203,9 @@ function askApproval(key, member, intro) {
   const email = keyEmail_(key);
   if (!email) throw new Error('Please sign in again.');
   if (allowed_(email)) throw new Error('You are already in.');
+  const me = byEmail_(email);
+  if (!me) throw new Error('Please register first.');
+  const who = String(me.name) + ' (' + email + ')';
   member = clean_(member).toLowerCase();
   intro = clean_(intro).slice(0, 300);
   if (!member && intro.length < 2) throw new Error('Introduce yourself in a line, please.');
@@ -218,8 +222,8 @@ function askApproval(key, member, intro) {
   });
   if (!to) return true;
   try {
-    mailTo_([to], email + ' asks to join girls* learn from girls*',
-      email + ' has confirmed this address and asks to join.\n' + (intro ? '\nThey write: "' + intro + '"\n' : '')
+    mailTo_([to], who + ' asks to join girls* learn from girls*',
+      who + ' has confirmed this address and asks to join.\n' + (intro ? '\nThey write: "' + intro + '"\n' : '')
         + '\nApprove only people you know and trust; every approval is recorded. To approve, open:\n'
         + ScriptApp.getService().getUrl() + '?approve=' + token + '\n\nOtherwise, just ignore this email.\n');
   } catch (e) {
@@ -264,15 +268,16 @@ function prefs(key) {
 // ---------- writes (all serialised with a lock) ----------
 
 /**
- * First visit, after the sign-in link: a unique name to show, and which emails to get. The email is the
- * one the link went to. Left out, the choices are PREF_DEFAULTS.
+ * Registration, right after the first sign-in link: a unique name to show, which emails to get, and
+ * agreeing to the code of conduct. The email is the one the link went to. Anyone verified can register;
+ * taking part also needs approval (askApproval), unless the address is on the allowed tab. Left out,
+ * the email choices are PREF_DEFAULTS.
  */
 function join(key, name, agreed, ready, published, mine) {
   return locked_(key, () => {
     name = clean_(name);
     const email = keyEmail_(key);
     if (!email) throw new Error('Please sign in again.');
-    if (!allowed_(email)) throw new Error('You can take part once a member approves you.');
     if (agreed !== true) throw new Error('Please agree to the code of conduct.');
     if (name.length < 2 || name.length > 40) throw new Error('Name: 2–40 characters, please.');
     if (byEmail_(email)) throw new Error('You have already joined.');

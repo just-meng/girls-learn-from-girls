@@ -347,9 +347,10 @@ const SIGN_IN = [
     try { ctx.redeem(tokenOf(links(gas).at(-1))); return 'worked'; } catch (e) { return e.message; }
   }, 'This sign-in link has expired or was already used. Ask for a new one.'],
   ['the key says who is asking: in, join (invited, no name yet) or out', (ctx, gas, anna) => {
-    const bea = signIn(ctx, gas, 'bea@x.org'), zoe = verify(ctx, gas, 'zoe@x.org');
-    return [anna, bea, zoe, '', 'made-up'].map(k => { const x = JSON.parse(ctx.getState(k)); return x.access + ':' + x.me; });
-  }, ['in:Anna', 'join:', 'pending:', 'out:', 'out:']],   // zoe: verified, not approved yet
+    const bea = signIn(ctx, gas, 'bea@x.org'), zoe = verify(ctx, gas, 'zoe@x.org'), yuki = verify(ctx, gas, 'yuki@x.org');
+    ctx.join(yuki, 'Yuki', true);   // registered right after the link, though not on the list
+    return [anna, bea, zoe, yuki, '', 'made-up'].map(k => { const x = JSON.parse(ctx.getState(k)); return x.access + ':' + x.me; });
+  }, ['in:Anna', 'join:', 'join:', 'pending:', 'out:', 'out:']],   // join: register now (bea invited, zoe not); yuki: waits for approval
   ['registering needs agreeing to the code of conduct, and records when', (ctx, gas) => {
     const bea = signIn(ctx, gas, 'bea@x.org');
     let refused; try { ctx.join(bea, 'Bea', false); } catch (e) { refused = e.message; }
@@ -396,7 +397,7 @@ const APPROVAL = [
     ctx.askApproval(zoe, 'anna@x.org', ''); ctx.approve(approveTokenOf(asks(gas)[0]));
     const told = gas.mail.sent.at(-1), row = gas.book.allowed.rows.find(r => r[0] === 'zoe@x.org');
     return [JSON.parse(ctx.getState(zoe)).access, told.to, told.subject, row[1]];
-  }, ['join', 'zoe@x.org', "You're in: girls* learn from girls*", 'approved by anna@x.org']],
+  }, ['in', 'zoe@x.org', "You're in: girls* learn from girls*", 'approved by anna@x.org']],   // registered before: in at once
   ['an Approve link works once', (ctx, gas, zoe) => {
     ctx.askApproval(zoe, 'anna@x.org', ''); const t = approveTokenOf(asks(gas)[0]); ctx.approve(t);
     try { ctx.approve(t); return 'twice'; } catch (e) { return e.message; }
@@ -411,6 +412,13 @@ const APPROVAL = [
     const m = asks(gas).at(-1);
     return [without, m.to, m.body.includes('PhD student in Kiel, met Bea at the retreat')];
   }, ['Introduce yourself in a line, please.', 'admin@x.org', true]],
+  ['the request names who asks; asking needs registering first', (ctx, gas) => {
+    const yuki = verify(ctx, gas, 'yuki@x.org');
+    let unregistered; try { ctx.askApproval(yuki, 'anna@x.org', ''); } catch (e) { unregistered = e.message; }
+    ctx.join(yuki, 'Yuki', true); ctx.askApproval(yuki, 'anna@x.org', '');
+    return [unregistered, asks(gas).at(-1).subject];
+  }, ['Please register first.', 'Yuki (yuki@x.org) asks to join girls* learn from girls*']],
+  ['people waiting for approval are not listed to members', (ctx, gas, zoe, anna) => JSON.parse(ctx.getState(anna)).people, ['Anna']],
   ['only a verified person can ask', (ctx) => {
     try { ctx.askApproval('', 'anna@x.org', ''); return 'asked'; } catch (e) { return e.message; }
   }, 'Please sign in again.'],
@@ -422,7 +430,7 @@ for (const [name, run, want] of APPROVAL) {
   test('approval: ' + name, () => {
     const { ctx, gas } = server();
     const anna = signIn(ctx, gas, 'anna@x.org'); ctx.join(anna, 'Anna', true);
-    const zoe = verify(ctx, gas, 'zoe@x.org');
+    const zoe = verify(ctx, gas, 'zoe@x.org'); ctx.join(zoe, 'Zoe', true);   // registered, waiting for approval
     assert.deepStrictEqual(run(ctx, gas, zoe, anna), want);
   });
 }
