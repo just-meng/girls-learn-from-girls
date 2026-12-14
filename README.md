@@ -7,7 +7,7 @@ A safe space where female, trans, inter and non-binary scientists learn and grow
 - Members add skills they want to learn or can teach, and volunteer to organise sessions. With 1 teacher and 3 learners a skill is ready for a live session and hops. Organisers publish the date and Zoom link; after the date the skill is archived.
 - The admin posts tasks they need help with.
 - Anyone with the link sees the skills; only members see names, Zoom links and tasks.
-- It is community-driven: no one person decides or does everything. Members take part as much as suits them, up to helping with the code or taking over as admin. The page links to a **code of conduct**, which people agree to when registering, and to **how to take part**.
+- It is community-driven: no one person decides or does everything. Members take part as much as suits them, up to helping with the code or taking over as admin. The [code of conduct](CODE_OF_CONDUCT.md) applies to the board and to this repository; people agree to it when registering. The page also links to **how to take part**.
 
 ## Registration
 
@@ -50,6 +50,7 @@ All tabs are created on first use. Moderate by editing the sheet: delete a row t
 ```sh
 node --test test/*.test.js      # all server logic, against an in-memory sheet
 node test/preview.js --demo     # preview.html: the real page and Code.gs with example data
+node tools/build.js             # after editing CODE_OF_CONDUCT.md: copies it into Index.html
 ```
 
 In the preview, use `bea@example.org` (an organiser), `admin@x.org` (the admin) or any other address; the emails appear in a box at the bottom left. Issues and pull requests are welcome.

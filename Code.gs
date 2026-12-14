@@ -89,8 +89,7 @@ function doGet() {
 // ---------- reads ----------
 
 // rules the page needs too, so they live in one place
-const rules_ = () => ({ ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIES, prefDefaults: PREF_DEFAULTS,
-  adminEmail: Session.getEffectiveUser().getEmail() });   // the contact in the code of conduct
+const rules_ = () => ({ ripe: RIPE, checks: CHECKS, maxCategories: MAX_CATEGORIES, prefDefaults: PREF_DEFAULTS });
 
 /**
  * The board as a JSON string: ripe rule, categories, names, skills, links, sessions, history. Anyone with

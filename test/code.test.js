@@ -463,3 +463,11 @@ test("the page's script parses", () => {
   assert.ok(scripts.length > 0);
   for (const src of scripts) assert.doesNotThrow(() => new vm.Script(src));
 });
+
+// The page carries a copy of CODE_OF_CONDUCT.md (Apps Script serves only Index.html); `node tools/build.js` refreshes it.
+test('the page shows the current CODE_OF_CONDUCT.md', () => {
+  const { build } = require('../tools/build');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'Index.html'), 'utf8');
+  const md = fs.readFileSync(path.join(__dirname, '..', 'CODE_OF_CONDUCT.md'), 'utf8');
+  assert.strictEqual(html, build(html, md), 'Index.html is out of date: run `node tools/build.js`');
+});

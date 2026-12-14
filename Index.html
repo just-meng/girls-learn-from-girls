@@ -208,8 +208,10 @@ textarea{min-height:80px;resize:vertical}
 <!-- code of conduct, and how to take part -->
 <dialog id="dCoc"><div class="dlg prose">
   <button type="button" class="x" data-close aria-label="Close">×</button>
+  <!-- coc:start -->
+  <!-- generated from CODE_OF_CONDUCT.md by tools/build.js: edit that file, not this -->
   <h2>Code of conduct</h2>
-  <p>girls* learn from girls* is a space for female, trans, inter and non-binary scientists to learn and grow together. It runs on its members: no one person decides or does everything, and everyone takes part as much as suits them. To keep it safe and good for everyone:</p>
+  <p>girls* learn from girls* is a space for female, trans, inter and non-binary scientists to learn and grow together. It runs on its members: no one person decides or does everything, and everyone takes part as much as suits them. This code applies to the board, to the sessions organised through it, and to this project's repository (issues, pull requests, discussions). To keep it safe and good for everyone:</p>
   <ul>
     <li><b>Be kind and respectful.</b> Every question and every level of experience is welcome.</li>
     <li><b>People learn differently.</b> Some need more time, repetition, written notes or breaks; some think out loud, some need quiet. Be mindful of different neurotypes: pace, sensory load and communication styles vary. Ask what helps, explain without judging, and never assume a question is too basic.</li>
@@ -221,7 +223,8 @@ textarea{min-height:80px;resize:vertical}
     <li><b>Show up or say so.</b> If you signed up to teach, learn or organise and can't make it, let the others know.</li>
     <li><b>Approve only people you know and trust,</b> and who belong to this space.</li>
   </ul>
-  <p>If something feels wrong, contact the admin at <a data-admin-email></a>. Reports are confidential. People who break this code can be removed from the board.</p>
+  <p>If something feels wrong, contact the admin at <a href="mailto:girls.learn.from.girls@gmail.com">girls.learn.from.girls@gmail.com</a>. Reports are confidential. People who break this code can be removed from the board and from the project.</p>
+  <!-- coc:end -->
 </div></dialog>
 <dialog id="dPart"><div class="dlg prose">
   <button type="button" class="x" data-close aria-label="Close">×</button>
@@ -762,7 +765,6 @@ $('#fAdd').addEventListener('submit', e => {
 // ---------- code of conduct, how to take part ----------
 function openInfo(id, welcome) {
   if (id === 'dPart') $('#partTitle').textContent = welcome ? 'Welcome! Here is how to take part' : 'How to take part';
-  document.querySelectorAll('[data-admin-email]').forEach(a => { const m = (S && S.adminEmail) || ''; a.textContent = m; a.href = 'mailto:' + m; });
   if (!$('#' + id).open) $('#' + id).showModal();
 }
 
