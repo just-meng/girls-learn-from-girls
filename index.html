@@ -722,8 +722,14 @@ function publishSession() {
 
 function toggleRole(id, role) {
   ensureMe(() => {
-    const claiming = role === 'organize' && !S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me));
+    const was = S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me));
+    const claiming = role === 'organize' && !was;
     if (claiming) celebrate(CHEERS[Math.floor(Math.random() * CHEERS.length)]);   // at once, not after the server's 2–3 s
+    if (role !== 'organize') {   // learning or teaching: done here, as when adding a skill; organising goes on in the dialog
+      $('#dSkill').close();
+      toast(was ? (role === 'teach' ? '👋 You no longer teach this' : '👋 You no longer want to learn this')
+        : role === 'teach' ? '🎓 Thanks for offering!' : '🙋 Wish added');
+    }
     write('toggle', [id, role], () => {
       const i = S.links.findIndex(l => l.skillId === id && l.role === role && key(l.name) === key(me));
       if (i >= 0) S.links.splice(i, 1); else signUp(id, role);
