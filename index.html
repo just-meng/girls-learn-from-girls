@@ -725,9 +725,9 @@ function toggleRole(id, role) {
     const was = S.links.some(l => l.skillId === id && l.role === role && key(l.name) === key(me));
     const claiming = role === 'organize' && !was;
     if (claiming) celebrate(CHEERS[Math.floor(Math.random() * CHEERS.length)]);   // at once, not after the server's 2–3 s
-    if (role !== 'organize') {   // learning or teaching: done here, as when adding a skill; organising goes on in the dialog
+    if (!claiming) {   // done here, as when adding a skill; only taking on organising goes on in the dialog
       $('#dSkill').close();
-      toast(was ? (role === 'teach' ? '👋 You no longer teach this' : '👋 You no longer want to learn this')
+      toast(was ? '👋 ' + { teach: 'You no longer teach this', learn: 'You no longer want to learn this', organize: 'You no longer organise this' }[role]
         : role === 'teach' ? '🎓 Thanks for offering!' : '🙋 Wish added');
     }
     write('toggle', [id, role], () => {
