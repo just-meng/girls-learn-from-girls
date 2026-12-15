@@ -952,10 +952,14 @@ document.querySelectorAll('[data-signout]').forEach(b => b.addEventListener('cli
 $('#dWho').addEventListener('close', () => { pending = null; });
 
 // ---------- wiring ----------
+// A press inside a dialog released outside it (selecting text, say) clicks their common ancestor, the
+// dialog itself, just like a tap on the backdrop. So the backdrop closes a dialog only if the press began there.
+let pressed = null;
+document.addEventListener('pointerdown', e => { pressed = e.target; }, true);
 document.addEventListener('click', e => {
   const t = e.target;
   const info = t.closest('[data-open]'); if (info) { e.preventDefault(); openInfo(info.dataset.open); return; }
-  if (t.tagName === 'DIALOG') { t.close(); return; }                // backdrop
+  if (t.tagName === 'DIALOG') { if (pressed === t) t.close(); return; }   // backdrop
   if (t.closest('[data-close]')) { t.closest('dialog').close(); return; }
   const m = t.closest('[data-match]'); if (m) { $('#dAdd').close(); openSkill(m.dataset.match); return; }
   if (t.closest('#addBtn')) { ensureMe(openAdd); return; }
