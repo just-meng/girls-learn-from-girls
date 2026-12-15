@@ -117,8 +117,8 @@ dialog p{margin:0}
 .plan{border-radius:16px;padding:14px;background:var(--panel);display:grid;gap:10px}
 .plan h3{margin:0;font:700 16px/1.3 var(--font)}
 /* Every message (thanks, welcome, errors, the cheer): one gold box above the open dialog, apart from it,
-   or at the top of the screen. say() places it. */
-.msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:40;pointer-events:none;margin:0;
+   or in the middle of the screen. say() places it. */
+.msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;pointer-events:none;margin:0;
   width:max-content;max-width:min(440px,calc(100vw - 32px));padding:12px 20px;border-radius:18px;text-align:center;
   font:700 16px/1.35 var(--font);background:var(--task);color:var(--on-task);box-shadow:0 12px 36px rgba(0,0,0,.3);
   animation:msg var(--ms,3000ms) ease-out forwards}
@@ -343,7 +343,7 @@ function placeMsg() {
   for (let k = 1; k <= 3 && d.getBoundingClientRect().top < h + 2 * gap; k++) {   // no room: the dialog gets shorter (a centred one moves half as much)
     d.style.maxHeight = `calc(100% - ${k * (h + 3 * gap)}px)`; d.dataset.room = '1';
   }
-  m.style.top = Math.max(gap, d.getBoundingClientRect().top - gap - h) + 'px';
+  m.style.top = Math.max(gap, d.getBoundingClientRect().top - gap - h) + 'px'; m.style.transform = 'translateX(-50%)';
 }
 new ResizeObserver(() => placeMsg()).observe($('#skillBody'));
 function unroom() { document.querySelectorAll('dialog[data-room]').forEach(d => { d.style.maxHeight = ''; delete d.dataset.room; }); }
