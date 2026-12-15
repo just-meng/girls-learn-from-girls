@@ -131,6 +131,7 @@ dialog p{margin:0}
 .fields input{min-height:42px;font-size:14px}
 .when{margin:0;padding:12px;border-radius:12px;background:var(--panel);font-weight:600}
 .when a{color:inherit}
+.links{display:flex;gap:20px;flex-wrap:wrap}
 .lnk{border:0;background:none;color:var(--mut);text-decoration:underline;font-size:14px;justify-self:start;padding:4px 0}
 
 input,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--hair);border-radius:12px;background:var(--bg);font-size:16px}
@@ -203,6 +204,16 @@ textarea{min-height:80px;resize:vertical}
     <button class="btn teach" name="role" value="teach">🎓 I can teach</button>
   </div>
   <button class="btn" id="addAsTask" name="role" value="task" formnovalidate hidden style="background:var(--task);color:var(--on-task)">⭐ Post as a task I need help with</button>
+</form></dialog>
+
+<dialog id="dEdit"><form class="dlg" id="fEdit" autocomplete="off">
+  <button type="button" class="x" data-close aria-label="Close">×</button>
+  <h2>Edit the skill</h2>
+  <input id="editTitle" required maxlength="30" aria-label="Skill name (up to 30 characters)">
+  <div class="catpick" id="editCat" role="radiogroup" aria-label="Category"></div>
+  <textarea id="editDesc" maxlength="400" placeholder="What's it about? (optional)" aria-label="Description"></textarea>
+  <p class="small">A new name is shown with the old one, so everyone on the skill can see what changed.</p>
+  <button class="btn">Save</button>
 </form></dialog>
 
 <!-- code of conduct, and how to take part -->
@@ -324,7 +335,7 @@ const api = (fn, ...args) => window.google && google.script && google.script.run
 const toast = t => say(t);
 // One kind of message for everything. Inside the topmost open dialog (a modal dialog would otherwise cover
 // it), but placed above the dialog's box, apart from it; where there is no room, the dialog makes some.
-const topDialog = () => ['#dCoc', '#dPart', '#dWho', '#dAdd', '#dSkill'].map(s => $(s)).find(d => d && d.open);
+const topDialog = () => ['#dCoc', '#dPart', '#dWho', '#dAdd', '#dEdit', '#dSkill'].map(s => $(s)).find(d => d && d.open);
 let msgTimer, shown = null;   // shown: {m, d}, the message on screen and its dialog
 function say(text, ms = 3000) {
   document.querySelectorAll('.msg').forEach(e => e.remove()); clearTimeout(msgTimer); unroom();
@@ -580,6 +591,8 @@ function renderSkill() {
   // removeSkill in Code.gs: whoever added it, while nobody else is on it; the admin always
   const alone = [...s.teach, ...s.learn, ...s.organize].every(n => key(n) === key(me));
   const canRemove = !!me && (S.admin || (key(s.addedBy) === key(me) && alone));
+  // editSkill in Code.gs: anyone on the skill, while its session is not over; the admin always
+  const canEdit = !!me && (S.admin || (!s.past && [...s.teach, ...s.learn, ...s.organize].some(n => key(n) === key(me))));
   const role = (r, ic, label, list) => `<section class="role ${r}">
       <button data-role="${r}" aria-pressed="${inn(list)}"><span class="ic">${ic}</span><span>${label}</span><b>${list.length}</b></button>
       <div class="faces">${list.filter(Boolean).map(n => `<span>${esc(n)}</span>`).join('')}</div></section>`;   // visitors get no names
@@ -588,6 +601,7 @@ function renderSkill() {
   $('#skillBody').innerHTML = `<button type="button" class="x" data-close aria-label="Close">×</button>
     <span class="tag">${esc(catName(s.categoryId))}</span>
     <h2>${esc(s.title)}</h2>
+    ${(s.formerly || []).length ? `<p class="small">Formerly: ${s.formerly.map(esc).join(', ')}</p>` : ''}
     ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
     ${pastRounds(s)}
     ${s.past ? pastView(s) : s.organiser && planning(s) ? organiserView(s) : `
@@ -595,7 +609,8 @@ function renderSkill() {
     <div class="roles">${role('organize', '📋', 'I will organise the session', s.organize)}</div>
     ${s.organiser ? `<p class="small">Once the skill is ready for a session (${S.ripe.teach} teacher, ${S.ripe.learn} learners), you get everyone's email addresses and your planning panel opens.</p>` : ''}
     ${s.upcoming ? upcomingLine(s) : ''}`}
-    ${canRemove && (!s.past || S.admin) ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}`;
+    ${canEdit || (canRemove && (!s.past || S.admin)) ? `<div class="links">${canEdit ? '<button class="lnk" id="editBtn">✎ Edit</button>' : ''}
+      ${canRemove && (!s.past || S.admin) ? '<button class="lnk" id="rmBtn">Remove this skill</button>' : ''}</div>` : ''}`;
   if (focused) { const b = $('#skillBody [data-role="' + focused + '"]'); b && b.focus({ preventScroll: true }); }   // keep the reader's place
 }
 
@@ -809,6 +824,32 @@ $('#fAdd').addEventListener('submit', e => {
   });
 });
 
+// ---------- edit dialog ----------
+function openEdit(id) {
+  const s = skills().find(x => x.id === id); if (!s) return;
+  $('#fEdit').dataset.id = id;
+  $('#editTitle').value = s.title; $('#editDesc').value = s.description || '';
+  $('#editCat').innerHTML = S.categories.map(c =>
+    `<label><input type="radio" name="editCat" value="${esc(c.id)}" required ${c.id === s.categoryId ? 'checked' : ''}><span style="${catVars(c.id)}">${esc(c.name)}</span></label>`).join('');
+  $('#dEdit').showModal(); $('#editTitle').focus();
+}
+$('#fEdit').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = e.target.dataset.id, title = $('#editTitle').value.trim().replace(/\s+/g, ' '), desc = $('#editDesc').value.trim();
+  const cat = ($('#editCat input:checked') || {}).value || '';
+  // the server says so too, but by then the dialog is closed and the typing lost
+  const twin = S.skills.find(x => x.id !== id && key(x.title) === key(title));
+  if (twin) { toast(`There is already a skill called "${twin.title}".`); return; }
+  $('#dEdit').close(); $('#dSkill').close();
+  toast('✓ Saved');   // at once; an error from the server replaces it
+  write('editSkill', [id, title, desc, cat], () => {
+    const k = S.skills.find(x => x.id === id); if (!k) return;
+    if (key(k.title) !== key(title)) k.formerly = [...(k.formerly || []), k.title];
+    Object.assign(k, { title, description: desc, categoryId: cat });
+  });
+  pop(id);
+});
+
 // ---------- code of conduct, how to take part ----------
 function openInfo(id, welcome) {
   if (id === 'dPart') $('#partTitle').textContent = welcome ? 'Welcome! Here is how to take part' : 'How to take part';
@@ -924,6 +965,7 @@ document.addEventListener('click', e => {
     if (i >= 0) k.helpers.splice(i, 1); else k.helpers.push(me); })); return; }
   if (t.closest('#rmTask')) { const id = openId.slice(5); $('#dSkill').close(); write('removeTask', [id], () => { S.tasks = S.tasks.filter(x => x.id !== id); }); return; }
   const r = t.closest('#skillBody [data-role]'); if (r) { toggleRole(openId, r.dataset.role); return; }
+  if (t.closest('#editBtn')) { openEdit(openId); return; }
   if (t.closest('#rmBtn')) { const id = openId, sk = skills().find(x => x.id === id);
     const others = sk && [...sk.teach, ...sk.learn, ...sk.organize].some(n => key(n) !== key(me));
     if (others && !confirm(`Remove "${sk.title}" with everyone's sign-ups? This cannot be undone.`)) return;   // only the admin gets here
