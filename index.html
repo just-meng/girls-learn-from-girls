@@ -368,7 +368,9 @@ function write(fn, args, optimistic) {
   gen++; busy++;
   if (optimistic) { optimistic(); render(); }
   return api(fn, myKey, ...args)
-    .then(j => { busy--; setState(j); return true; })
+    // Several taps in a row: each answer only knows the writes before it, so showing it would undo the later
+    // taps on screen until their own answers came. Show only the answer to the last write still waiting.
+    .then(j => { busy--; if (!busy) setState(j); return true; })
     .catch(e => { busy--; toast(msg(e)); refresh(); return false; });
 }
 function skills() {
