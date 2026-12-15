@@ -11,7 +11,7 @@ A safe space where female, trans, inter and non-binary scientists learn and grow
 
 ## Registration
 
-People register with their email address and a display name. Addresses on the `allowed` tab (e.g. the retreat participants) are approved at once; anyone else is approved by an existing member or by the admin. When registering, people choose which news they want in the daily email (all skills or only their own); they can change it later.
+People register with their email address and a display name (no Google account or password needed: they sign in with a link emailed to them). Addresses on the `allowed` tab (e.g. the retreat participants) are approved at once; anyone else is approved by an existing member or by the admin. When registering, people choose which news they want in the daily email (all skills or only their own); they can change it later.
 
 ## Emails
 
