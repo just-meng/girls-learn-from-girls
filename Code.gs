@@ -18,7 +18,8 @@
  *            conduct, at registration. Name and email are both unique; people
  *            sign in with a link emailed to them, the page shows the name. ready/published/mine = which emails
  *            they want, see wants_; blank = the defaults, for people who joined before the choice existed)
- *   skills : id | title | description | categoryId | addedBy | added
+ *   skills : id | title | description | categoryId | addedBy | added | formerly   (formerly = its earlier
+ *            names, one per line, oldest first: a rename shows on the page)
  *   links  : skillId | name | role | added  (role = "teach", "learn" or "organize")
  *   categories : id | name | addedBy | added  (order = colour order on the page; max 8)
  *   notified : skillId | sent            (skills whose "ready for a session" email went out)
@@ -38,7 +39,7 @@
 
 const SHEETS = {
   people: ['name', 'email', 'joined', 'ready', 'published', 'mine', 'agreed'],
-  skills: ['id', 'title', 'description', 'categoryId', 'addedBy', 'added'],
+  skills: ['id', 'title', 'description', 'categoryId', 'addedBy', 'added', 'formerly'],
   links: ['skillId', 'name', 'role', 'added'],
   categories: ['id', 'name', 'addedBy', 'added'],
   notified: ['skillId', 'sent'],
@@ -85,7 +86,7 @@ const MAIL_RESERVE = 20;
 const PAGE_URL = 'https://just-meng.github.io/girls-learn-from-girls/';
 
 // What the page may call. Everything else (sendDigest, setupDigest, helpers) cannot be reached from outside.
-const API = { getState, requestLink, redeem, signOut, prefs, join, setPrefs, addSkill, addCategory, toggle, removeSkill,
+const API = { getState, requestLink, redeem, signOut, prefs, join, setPrefs, addSkill, editSkill, addCategory, toggle, removeSkill,
   check, publish, reactivate, askApproval, approve, addTask, removeTask, helpTask };
 
 /**
@@ -159,6 +160,7 @@ function board_() {
     skills: rows_('skills').map(s => ({
       id: String(s.id), title: String(s.title),
       description: String(s.description), categoryId: String(s.categoryId || ''), addedBy: String(s.addedBy),
+      formerly: names_(s.formerly),
     })),
     links: rows_('links').map(l => ({
       skillId: String(l.skillId), name: String(l.name), role: String(l.role),
@@ -376,6 +378,35 @@ function toggle(key, skillId, role) {
       signUp_(who, skillId, role);
     }
     notifyRipe_(skillId);
+  });
+}
+
+/**
+ * Change a skill's name, description and category: anyone on it (learning, teaching or organising), and the
+ * admin. Once its session is over, only the admin, so the record of what was held stays put. A new name
+ * keeps the old one in formerly, so nobody's skill quietly becomes something else.
+ */
+function editSkill(key, skillId, title, description, categoryId) {
+  return locked_(key, () => {
+    const who = me_(key);
+    const skill = rows_('skills').find(s => String(s.id) === String(skillId));
+    if (!skill) throw new Error('That skill has been removed.');
+    if (!isAdmin_(keyEmail_(key))) {
+      if (past_(skillId)) throw new Error('That session is over: only the admin can edit it now.');
+      if (!rows_('links').some(l => String(l.skillId) === String(skillId) && key_(l.name) === key_(who)))
+        throw new Error('Only people on this skill can edit it.');
+    }
+    title = clean_(title);
+    description = String(description || '').trim().slice(0, 400);
+    if (!title || title.length > 30) throw new Error('Skill name: up to 30 characters, please.');
+    if (rows_('skills').some(s => s !== skill && key_(s.title) === key_(title))) throw new Error(`There is already a skill called "${title}".`);
+    if (!categories_().some(c => c.id === String(categoryId))) throw new Error('Pick a category.');
+    const col = SHEETS.skills.indexOf('title') + 1;
+    sheet_('skills').getRange(skill._row, col, 1, 3).setValues([[safe_(title), safe_(description), String(categoryId)]]);
+    if (key_(skill.title) !== key_(title)) {   // a new name, not just new spelling or capitals
+      sheet_('skills').getRange(skill._row, SHEETS.skills.indexOf('formerly') + 1, 1, 1)
+        .setValues([[safe_([...names_(skill.formerly), String(skill.title)].join('\n'))]]);
+    }
   });
 }
 

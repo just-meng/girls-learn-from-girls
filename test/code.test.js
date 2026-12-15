@@ -42,6 +42,7 @@ function summary(ctx, gas, viewer) {
   return {
     people: s.people,
     skills: s.skills.map(k => `${k.title} (${cat(k.categoryId)})`),
+    texts: s.skills.map(k => `${k.title}: ${k.description}` + (k.formerly.length ? ` (formerly ${k.formerly.join(', ')})` : '')),
     links: s.links.map(l => `${title(l.skillId)}:${l.name}:${l.role}`),
     categories: s.categories.map(c => `${c.id}:${c.name}`),
     mails: board(gas).map(m => m.subject === DIGEST ? `digest -> ${m.to}: ` + m.body.split('\n').filter(l => l.startsWith('• ')).map(l => l.slice(2)).join(' | ')
@@ -134,6 +135,29 @@ const CASES = [
     steps: [['join', 'Admin', 'admin@x.org'], ...ripeR, ['toggle', 'Eli', '00000001', 'organize'], ['check', 'Eli', '00000001', 'date', true],
       ['removeSkill', 'Admin', '00000001']],
     expect: { people: ['Admin', ...people.map(p => p[1])], skills: [], links: [], sessions: [] } },
+
+  // edit: anyone on the skill, or the admin; a new name keeps the old one
+  ...(() => {
+    const admin = ['join', 'Admin', 'admin@x.org'];
+    const base = { people: people.map(p => p[1]), links: rLinks };
+    return [
+      { name: 'someone on the skill changes its name, description and category; the old name is kept',
+        steps: [...ripeR, ['editSkill', 'Bea', '00000001', ' Python  basics ', 'from scratch', 'c3']],
+        expect: { ...base, skills: ['Python basics (Tools)'], links: ['Python basics:Anna:teach', ...rLinks.slice(1).map(l => l.replace('R:', 'Python basics:'))],
+          texts: ['Python basics: from scratch (formerly R)'] } },
+      { name: 'new capitals are not a new name; each real rename is kept, oldest first',
+        steps: [...ripeR, ['editSkill', 'Anna', '00000001', 'r', '', 'c2'], ['editSkill', 'Anna', '00000001', 'S', '', 'c2'], ['editSkill', 'Anna', '00000001', 'Julia', 'x', 'c2']],
+        expect: { ...base, skills: ['Julia (Coding)'], links: rLinks.map(l => l.replace('R:', 'Julia:')), texts: ['Julia: x (formerly r, S)'] } },
+      { name: 'the admin edits a skill they are not on',
+        steps: [admin, ...ripeR, ['editSkill', 'Admin', '00000001', 'R', 'stats in R', 'c1']],
+        expect: { ...base, people: ['Admin', ...base.people], skills: ['R (Methods & stats)'], texts: ['R: stats in R'] } },
+      { name: 'someone not on the skill cannot edit it', steps: [...ripeR, ['editSkill', 'Eli', '00000001', 'X', '', 'c2']], error: /Only people on this skill/ },
+      { name: 'a visitor cannot edit', steps: [...ripeR, ['editSkill', 'Ghost', '00000001', 'X', '', 'c2']], error: /sign in/ },
+      { name: 'an edited name follows the rules for new names', steps: [...ripeR, ['editSkill', 'Bea', '00000001', 'x'.repeat(31), '', 'c2']], error: /30 characters/ },
+      { name: 'an edited name cannot be another skill\'s', steps: [...ripeR, ['addSkill', 'Bea', 'Python', '', 'learn', 'c2'], ['editSkill', 'Bea', '00000001', ' python', '', 'c2']], error: /already a skill called/ },
+      { name: 'an edited category must exist', steps: [...ripeR, ['editSkill', 'Bea', '00000001', 'R', '', 'c9']], error: /category/ },
+    ];
+  })(),
 
   // ripe (1 teacher + 3 learners): news for the morning email, and the skill can be organised
   { name: 'a ripe skill waits for the morning email', steps: ripeR,
@@ -230,6 +254,11 @@ const CASES = [
         steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], ['reactivate', 'Bea', '00000001', 'learn']], error: /past session/ },
       { name: 'reactivating needs a choice of learn or teach',
         steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['reactivate', 'Bea', '00000001', 'organize']], error: /learn or can teach/ },
+      { name: 'once the session is over, only the admin can edit the skill',
+        steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['editSkill', 'Bea', '00000001', 'R', 'x', 'c2']], error: /only the admin/ },
+      { name: '... and the admin can',
+        steps: [['join', 'Admin', 'admin@x.org'], ...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['editSkill', 'Admin', '00000001', 'R in practice', 'x', 'c2']],
+        expect: { ...base, people: ['Admin', ...base.people], skills: ['R in practice (Coding)'], links: base.links.map(l => l.replace('R:', 'R in practice:')), texts: ['R in practice: x (formerly R)'] } },
       { name: 'a past session is inactive: nobody can join it',
         steps: [...org, ...tick, ['publish', 'Eli', '00000001', when, 'Fatma', zoom], held, ['toggle', 'Eli', '00000001', 'teach']], error: /over/ },
       { name: 'a past session is inactive: adding its title does not join it',
@@ -322,7 +351,7 @@ for (const c of CASES) {
       ctx.fresh_();
       const viewer = Object.values(keys).find(k => JSON.parse(ctx.getState(k)).access === 'in') || '';
       const got = summary(ctx, gas, viewer);
-      for (const k of ['categories', 'mails', 'lastMail', 'sessions', 'history', 'tasks']) if (!c.expect[k]) delete got[k];
+      for (const k of ['texts', 'categories', 'mails', 'lastMail', 'sessions', 'history', 'tasks']) if (!c.expect[k]) delete got[k];
       assert.deepStrictEqual(got, c.expect);
     }
   });
